@@ -10,3 +10,4 @@ CMakeCache.txt
 *.geo
 .vscode
 build
+*DS_Store

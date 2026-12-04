@@ -17,6 +17,8 @@ class PaleoSimTrackInformation : public G4VUserTrackInformation {
       G4int recoilIndex = -1;
       G4bool getTrack = false;
       G4bool inTrackCascade = false;
+      // leftCrystal: true once this track has left a recoil volume. Its end state is then fixed at that exit
+      G4bool leftCrystal = false;
 
       void Print() const override {};
 };
