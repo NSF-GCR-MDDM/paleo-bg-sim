@@ -3,7 +3,7 @@
 #include "G4SystemOfUnits.hh"
 
 // Electromagnetic and decay physics
-#include "G4EmStandardPhysics.hh"
+#include "G4EmStandardPhysics_option4.hh"
 #include "G4DecayPhysics.hh"
 #include "G4EmExtraPhysics.hh"  // muon-nuclear, gamma-nuclear, synchrotron
 
@@ -33,7 +33,7 @@ PaleoSimPhysicsList::PaleoSimPhysicsList(PaleoSimMessenger& messenger): fMesseng
   SetVerboseLevel(0);
 
   // Core EM physics
-  RegisterPhysics(new G4EmStandardPhysics());
+  RegisterPhysics(new G4EmStandardPhysics_option4());
   RegisterPhysics(new G4EmExtraPhysics());
 
   // Decay physics
@@ -63,6 +63,7 @@ PaleoSimPhysicsList::PaleoSimPhysicsList(PaleoSimMessenger& messenger): fMesseng
   //charged particle (e+-, muons, hadrons) is simulated individually, so nuclear
   //recoils are produced down to the region's "proton" production cut.
   auto* emParams = G4EmParameters::Instance();
+  emParams->SetMaxNIELEnergy(0.); //opt4 sets 1 MeV, which adds continuous nuclear stopping on top of single scattering
   for (const auto& name : fMessenger.GetRecoilTreeVolumes()) {
     emParams->AddPhysics(name+"Region", "G4EmStandardSS");
   }

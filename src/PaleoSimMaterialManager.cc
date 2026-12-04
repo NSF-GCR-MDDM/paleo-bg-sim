@@ -71,10 +71,11 @@ void PaleoSimMaterialManager::DefineMaterials() {
     HDPE->AddElement(H, 0.144);  // 14.4% H
     HDPE->AddElement(C, 0.856 ); // 85.6% carbon 
 
+    /*
     G4Material* LiF = new G4Material("LiF", 2.635*g/cm3, 2);
     LiF->AddElement(Li, 0.268);  // 
     LiF->AddElement(F, 0.732);  // 
-
+    */
     G4Material* GranSassoRock = new G4Material("GranSassoRock", 2.71*g/cm3, 8);
     GranSassoRock->AddElement(H, 0.0003);  // 0.03% Hydrogen
     GranSassoRock->AddElement(C, 0.1218);  // 12.17% Carbon
@@ -100,7 +101,7 @@ void PaleoSimMaterialManager::DefineMaterials() {
     materialMap["gran_sasso_rock"] = GranSassoRock;
     materialMap["stainless_steel"] = nist->FindOrBuildMaterial("G4_STAINLESS-STEEL");  
     materialMap["lead"] = nist->FindOrBuildMaterial("G4_Pb");  
-    materialMap["lif"] = LiF;
+    materialMap["lif"] = nist->FindOrBuildMaterial("G4_LITHIUM_FLUORIDE");
     materialMap["standard_rock"] = StandardRock;
     materialMap["water"] = nist->FindOrBuildMaterial("G4_WATER");
     materialMap["concrete"] = nist->FindOrBuildMaterial("G4_CONCRETE");

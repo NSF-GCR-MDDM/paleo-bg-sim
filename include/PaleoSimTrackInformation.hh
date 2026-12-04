@@ -22,3 +22,4 @@ class PaleoSimTrackInformation : public G4VUserTrackInformation {
 
       void Print() const override {};
 };
+#endif
