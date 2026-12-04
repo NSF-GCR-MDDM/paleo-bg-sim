@@ -9,6 +9,8 @@
 #include "PaleoSimUserEventInformation.hh"
 #include "PaleoSimEventAction.hh"
 #include "PaleoSimTrackInformation.hh"
+#include "G4HadronicProcessType.hh"
+#include "G4EmProcessSubType.hh"
 
 PaleoSimSteppingAction::PaleoSimSteppingAction(PaleoSimMessenger& messenger, 
                                                PaleoSimOutputManager& manager)
@@ -87,66 +89,66 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
     if (fMessenger.GetNeutronTallyTreeStatus()) {
         // Check if the particle is a neutron
         if (particleDef->GetPDGEncoding() == 2112) {
-            
-            if (!preStepVolume || !postStepVolume) return;  // Safety check for particles leaving the world volume
+            // Safety check for particles leaving the world volume
+            if (preStepVolume && postStepVolume) {
+                //This means particle just entered a cell
+                if (preStepPoint->GetStepStatus() == fGeomBoundary) {
 
-            //This means particle just entered a cell
-            if (preStepPoint->GetStepStatus() == fGeomBoundary) {
+                    //Get the name of the current volume
+                    const G4TouchableHandle& preStepTouch = preStepPoint->GetTouchableHandle();
+                    const G4VPhysicalVolume* volume = preStepTouch->GetVolume();
+                    const G4String& name = volume->GetName();
 
-                //Get the name of the current volume
-                const G4TouchableHandle& preStepTouch = preStepPoint->GetTouchableHandle();
-                const G4VPhysicalVolume* volume = preStepTouch->GetVolume();
-                const G4String& name = volume->GetName();
+                    //Get our list of volumes to check if we should track this particle
+                    const auto& tallyVolumes = fMessenger.GetNeutronTallyTreeVolumes();
 
-                //Get our list of volumes to check if we should track this particle
-                const auto& tallyVolumes = fMessenger.GetNeutronTallyTreeVolumes();
+                    //See if we should track this particle
+                    if (std::find(tallyVolumes.begin(), tallyVolumes.end(), name) != tallyVolumes.end()) {
 
-                //See if we should track this particle
-                if (std::find(tallyVolumes.begin(), tallyVolumes.end(), name) != tallyVolumes.end()) {
+                        //If so, get the volume number, and push that to the tree
+                        PaleoSimVolumeDefinition* vol = fMessenger.GetVolumeByName(name);
+                        fOutputManager.PushNeutronTallyVolumeNumber(vol->volumeNumber);
 
-                    //If so, get the volume number, and push that to the tree
-                    PaleoSimVolumeDefinition* vol = fMessenger.GetVolumeByName(name);
-                    fOutputManager.PushNeutronTallyVolumeNumber(vol->volumeNumber);
+                        //Push the event ID 
+                        fOutputManager.PushNeutronTallyEventID(eventID);
 
-                    //Push the event ID 
-                    fOutputManager.PushNeutronTallyEventID(eventID);
+                        G4double energy = preStepPoint->GetKineticEnergy();
+                        fOutputManager.PushNeutronTallyEventEntryEnergy(energy);
 
-                    G4double energy = preStepPoint->GetKineticEnergy();
-                    fOutputManager.PushNeutronTallyEventEntryEnergy(energy);
+                        G4ThreeVector position = preStepPoint->GetPosition();
+                        fOutputManager.PushNeutronTallyEventEntryX(position.x());
+                        fOutputManager.PushNeutronTallyEventEntryY(position.y());
+                        fOutputManager.PushNeutronTallyEventEntryZ(position.z());
 
-                    G4ThreeVector position = preStepPoint->GetPosition();
-                    fOutputManager.PushNeutronTallyEventEntryX(position.x());
-                    fOutputManager.PushNeutronTallyEventEntryY(position.y());
-                    fOutputManager.PushNeutronTallyEventEntryZ(position.z());
+                        G4ThreeVector momentumDirection = preStepPoint->GetMomentumDirection();
+                        fOutputManager.PushNeutronTallyEventEntryU(momentumDirection.x());
+                        fOutputManager.PushNeutronTallyEventEntryV(momentumDirection.y());
+                        fOutputManager.PushNeutronTallyEventEntryW(momentumDirection.z());
 
-                    G4ThreeVector momentumDirection = preStepPoint->GetMomentumDirection();
-                    fOutputManager.PushNeutronTallyEventEntryU(momentumDirection.x());
-                    fOutputManager.PushNeutronTallyEventEntryV(momentumDirection.y());
-                    fOutputManager.PushNeutronTallyEventEntryW(momentumDirection.z());
+                        if (prevVolume) {
+                            const G4String& prevName = prevVolume->GetName();
+                            //TODO check not null
+                            PaleoSimVolumeDefinition* prevVol = fMessenger.GetVolumeByName(prevName);
+                            fOutputManager.PushPrevNeutronTallyVolumeNumber(prevVol->volumeNumber);
+                        }
+                        else {
+                            fOutputManager.PushPrevNeutronTallyVolumeNumber(-1); //To avoid de-syncing
+                        }
 
-                    if (prevVolume) {
-                        const G4String& prevName = prevVolume->GetName();
-                        //TODO check not null
-                        PaleoSimVolumeDefinition* prevVol = fMessenger.GetVolumeByName(prevName);
-                        fOutputManager.PushPrevNeutronTallyVolumeNumber(prevVol->volumeNumber);
+                        // Zenith angle:
+                        if ((fMessenger.GetSourceType()=="meiHimeMuonGenerator") || (fMessenger.GetSourceType()=="muteGenerator")) { 
+                            const G4ThreeVector& muDir = info->primaryDirection;
+                            const G4ThreeVector& neutronDir = preStepPoint->GetMomentumDirection();
+                            fOutputManager.PushNeutronTallyEventAngleRelMuon(neutronDir.angle(muDir));
+
+                            // Distance from muon track:
+                            const G4ThreeVector& muPos = info->primaryGenerationPosition;
+                            const G4ThreeVector& displacement = position - muPos;
+                            const G4double& distToTrack = (displacement.cross(muDir)).mag();
+                            fOutputManager.PushNeutronTallyEventDistanceToMuonTrack(distToTrack);
+                        }
+                        fOutputManager.IncrementNeutronTallyEventMultiplicity();
                     }
-                    else {
-                        fOutputManager.PushPrevNeutronTallyVolumeNumber(-1); //To avoid de-syncing
-                    }
-
-                    // Zenith angle:
-                    if ((fMessenger.GetSourceType()=="meiHimeMuonGenerator") || (fMessenger.GetSourceType()=="muteGenerator")) { 
-                        const G4ThreeVector& muDir = info->primaryDirection;
-                        const G4ThreeVector& neutronDir = preStepPoint->GetMomentumDirection();
-                        fOutputManager.PushNeutronTallyEventAngleRelMuon(neutronDir.angle(muDir));
-
-                        // Distance from muon track:
-                        const G4ThreeVector& muPos = info->primaryGenerationPosition;
-                        const G4ThreeVector& displacement = position - muPos;
-                        const G4double& distToTrack = (displacement.cross(muDir)).mag();
-                        fOutputManager.PushNeutronTallyEventDistanceToMuonTrack(distToTrack);
-                    }
-                    fOutputManager.IncrementNeutronTallyEventMultiplicity();
                 }
             }
         }
@@ -158,43 +160,45 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
     if (fMessenger.GetSecondaryCaptureTreeStatus()) {
         const G4int& particlePDG = particleDef->GetPDGEncoding();
 
-        if (!postStepVolume) return;  // Safety check for particles leaving the world volume
-        
-        // Check if particle is heavier than an electron
-        if (particleDef->GetPDGMass() > 0.511*MeV) {
+        // Safety check for particles leaving the world volume
+        if (postStepVolume) {
 
-            //Check if it enters the volume (pre-step point is on the boundary)
-            if (preStepPoint->GetStepStatus() == fGeomBoundary) {
-                // Get the capture volumes
-                const auto& captureVolumes = fMessenger.GetSecondaryCaptureTreeVolumes();
+            // Check if particle is heavier than an electron
+            if (particleDef->GetPDGMass() > 0.511*MeV) {
 
-                // Get volume names and check if we need to capture this particle
-                const G4String& prevVolName = preStepVolume->GetName();
-                const G4String& curVolName = postStepVolume->GetName();
+                //Check if it enters the volume (pre-step point is on the boundary)
+                if (preStepPoint->GetStepStatus() == fGeomBoundary) {
+                    // Get the capture volumes
+                    const auto& captureVolumes = fMessenger.GetSecondaryCaptureTreeVolumes();
 
-                // TODO: Currently using two volumes to define boundary, need to modify to accommodate capturing at the top surface of any volume
-                if ((std::find(captureVolumes.begin(), captureVolumes.end(), prevVolName) != captureVolumes.end()) &&
-                    (std::find(captureVolumes.begin(), captureVolumes.end(), curVolName) != captureVolumes.end())) {
-                        // Push eventID
-                        fOutputManager.PushSecondaryCaptureEventID(eventID);
-                        fOutputManager.PushSecondaryCaptureEventEntryPDG(particlePDG);
+                    // Get volume names and check if we need to capture this particle
+                    const G4String& prevVolName = preStepVolume->GetName();
+                    const G4String& curVolName = postStepVolume->GetName();
 
-                        G4double energy = preStepPoint->GetKineticEnergy();
-                        fOutputManager.PushSecondaryCaptureEventEntryEnergy(energy);
+                    // TODO: Currently using two volumes to define boundary, need to modify to accommodate capturing at the top surface of any volume
+                    if ((std::find(captureVolumes.begin(), captureVolumes.end(), prevVolName) != captureVolumes.end()) &&
+                        (std::find(captureVolumes.begin(), captureVolumes.end(), curVolName) != captureVolumes.end())) {
+                            // Push eventID
+                            fOutputManager.PushSecondaryCaptureEventID(eventID);
+                            fOutputManager.PushSecondaryCaptureEventEntryPDG(particlePDG);
 
-                        G4ThreeVector position = preStepPoint->GetPosition();
-                        fOutputManager.PushSecondaryCaptureEventEntryX(position.x());
-                        fOutputManager.PushSecondaryCaptureEventEntryY(position.y());
-                        fOutputManager.PushSecondaryCaptureEventEntryZ(position.z());
+                            G4double energy = preStepPoint->GetKineticEnergy();
+                            fOutputManager.PushSecondaryCaptureEventEntryEnergy(energy);
 
-                        G4ThreeVector momentumDirection = preStepPoint->GetMomentumDirection();
-                        fOutputManager.PushSecondaryCaptureEventEntryU(momentumDirection.x());
-                        fOutputManager.PushSecondaryCaptureEventEntryV(momentumDirection.y());
-                        fOutputManager.PushSecondaryCaptureEventEntryW(momentumDirection.z());
+                            G4ThreeVector position = preStepPoint->GetPosition();
+                            fOutputManager.PushSecondaryCaptureEventEntryX(position.x());
+                            fOutputManager.PushSecondaryCaptureEventEntryY(position.y());
+                            fOutputManager.PushSecondaryCaptureEventEntryZ(position.z());
 
-                        // To read starting depth
-                        G4ThreeVector startingPos = track->GetVertexPosition();
-                        fOutputManager.PushSecondaryCaptureEventCreationZ(startingPos.z());
+                            G4ThreeVector momentumDirection = preStepPoint->GetMomentumDirection();
+                            fOutputManager.PushSecondaryCaptureEventEntryU(momentumDirection.x());
+                            fOutputManager.PushSecondaryCaptureEventEntryV(momentumDirection.y());
+                            fOutputManager.PushSecondaryCaptureEventEntryW(momentumDirection.z());
+
+                            // To read starting depth
+                            G4ThreeVector startingPos = track->GetVertexPosition();
+                            fOutputManager.PushSecondaryCaptureEventCreationZ(startingPos.z());
+                    }
                 }
             }
         }
@@ -203,122 +207,168 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
     /////////////////
     // RECOIL TREE //
     /////////////////
-    //Check whether we are recording nuclear recoils
+    //Records the recoils we plug external track sampler (TRIM) tracks into, plus bookkeeping entries for where they came from.
+    //Definitions:
+    //  Light:     |PDG| < 1000030000 (Z <= 2, plus non-nuclear particles: n, gammas, electrons, muons, pions...)
+    //  Heavy:     everything else (Z >= 3)
+    //  Elastic:   EM Coulomb scattering (processType 2, processSubType 1) or hadronic elastic (processType 4, processSubType 111)
+    //  Inelastic: anything that isn't elastic, including reactions, captures, and decays
+    //Rules, applied in recoil volumes:
+    //  1. Bookkeeping entries (getTrack=0): light particles, primaries, and particles entering a recoil volume.
+    //     Geant4 transports them. At the end of the event, ones with no written children are dropped.
+    //  2. A heavy knocked out elastically by a bookkeeping track is recorded (getTrack=1, groupByParent=1).
+    //  3. A heavy created inelastically is recorded (getTrack=1, groupByParent=0), whatever its parent.
+    //  4. Anything knocked out elastically by a getTrack track is part of that track's external cascade
+    //     (inTrackCascade). Neither it nor any of its secondaries is recorded.
+    //  5. Every entry records its end state: where it stops, undergoes an inelastic process, or leaves the recoil
+    //     volume (endEnergy, end position, leftCrystal). The external track is cut off at endEnergy.
+    //NOTE: energy is the kinetic energy at creation, NOT the energy deposited. The external track sampler handles
+    //ranging out.
     if (fMessenger.GetRecoilTreeStatus()) {
-
-        //If the post-step volume is undefined, the particle left the word during the step.
-        if (!postStepVolume) return;
 
         //Check whether the pre-step volume is in one of the recoil volumes we're tracking
         G4String preStepVolumeName = preStepVolume->GetName();
         const auto& recoilVolumes = fMessenger.GetRecoilTreeVolumes();
         if (std::find(recoilVolumes.begin(), recoilVolumes.end(), preStepVolumeName) != recoilVolumes.end()) {
-            
-            /*
-            //Commented for now. Ultimately we want a separate tree to track the recorded energy
-            /////////////////
-            //Deal with ERs//
-            /////////////////
-            G4double emEnergy = step->GetTotalEnergyDeposit();
-            G4int pdgCode = track->GetParticleDefinition()->GetPDGEncoding();
-            if ((emEnergy > 0) && (std::abs(pdgCode) <= 2112)) {
-                const G4ThreeVector& position  = 0.5*(preStepPoint->GetPosition() + postStepPoint->GetPosition());
-                G4double ERTime = 0.5*(preStepPoint->GetGlobalTime()+ postStepPoint->GetGlobalTime());
-                const G4ThreeVector& momentumDirection = track->GetMomentumDirection();
-        
-                PaleoSimVolumeDefinition* vol = fMessenger.GetVolumeByName(preStepVolumeName);
-                fOutputManager.PushRecoilVolumeNumber(vol->volumeNumber);
 
-                fOutputManager.PushRecoilEventID(eventID);
-                fOutputManager.PushRecoilEventPDG(11);
-                fOutputManager.PushRecoilEventParentPDG(pdgCode);
-                fOutputManager.PushRecoilEventEnergy(emEnergy);
-                fOutputManager.PushRecoilEventTime(ERTime);
-                fOutputManager.PushRecoilEventCode(-1); //TODO
-                fOutputManager.PushRecoilEventX(position.x());
-                fOutputManager.PushRecoilEventY(position.y());
-                fOutputManager.PushRecoilEventZ(position.z());
-                fOutputManager.PushRecoilEventU(momentumDirection.x());
-                fOutputManager.PushRecoilEventV(momentumDirection.y());
-                fOutputManager.PushRecoilEventW(momentumDirection.z());
-                fOutputManager.IncrementNRecoils();
-            */
+            fOutputManager.PushRecoilEventID(eventID);
+            PaleoSimVolumeDefinition* vol = fMessenger.GetVolumeByName(preStepVolumeName);
 
-            /////////////////
-            //Deal with NRs//
-            /////////////////
-            //NOTE: WARNING: NR recoil is KE of NR, NOT DEPOSITED. These are different if the ion ranges out, but we 
-            //are using TRIM or some other track-based code for simulating actual tracks and handling ranging out.
-            //Get the secondaries
+            //Get this track's info, creating it if the track doesn't have any yet
+            auto* trackInfo = dynamic_cast<PaleoSimTrackInformation*>(track->GetUserInformation());
+            if (!trackInfo) {
+                trackInfo = new PaleoSimTrackInformation();
+                const_cast<G4Track*>(track)->SetUserInformation(trackInfo);
+            }
+
+            ///////////////////////////////////////////////////////////////////////
+            //Rule 1: bookkeeping entry for primaries and particles entering here//
+            ///////////////////////////////////////////////////////////////////////
+            G4bool isPrimary = false;
+            if (track->GetParentID() == 0) {
+                isPrimary = true;
+            }
+            G4bool isEntering = false; 
+            if (preStepPoint->GetStepStatus() == fGeomBoundary) {
+                isEntering = true;
+            }
+            //Unset index, not part of the cascade, and either a primary particle or a particle entering the volume
+            if (trackInfo->recoilIndex < 0 && !trackInfo->inTrackCascade && (isPrimary || isEntering)) {
+                const G4VProcess* creatorProc = track->GetCreatorProcess();
+                G4int creatorType = -1;
+                G4int creatorSubType = -1;
+                if (creatorProc) {
+                    creatorType = creatorProc->GetProcessType();
+                    creatorSubType = creatorProc->GetProcessSubType();
+                }
+                //Parent PDG is unknown here (0): the parent is either nothing (primary) or outside the recoil volume
+                trackInfo->recoilIndex = fOutputManager.PushRecoil(particleDef->GetPDGEncoding(), 0,
+                                                                   preStepPoint->GetKineticEnergy(),
+                                                                   preStepPoint->GetPosition(),
+                                                                   preStepPoint->GetMomentumDirection(),
+                                                                   preStepPoint->GetGlobalTime(),
+                                                                   creatorType, creatorSubType, vol->volumeNumber,
+                                                                   0, 0, -1); //getTrack, groupByParent, parentRecoilIndex
+            }
+
+            /////////////////////////////////////////////
+            //Rules 1-4: sort this step's secondaries//
+            /////////////////////////////////////////////
             auto secondaries = step->GetSecondaryInCurrentStep();
             if (secondaries) {
-                
-                //Get the parent particle, and the volume we were in pre-step
-                G4int parentPdg = track->GetParticleDefinition()->GetPDGEncoding();
-                PaleoSimVolumeDefinition* vol = fMessenger.GetVolumeByName(preStepVolumeName); 
-                //Each track now has a flag that is set to indicate whether we have added it to the recoil tree
-                //If we have, we should not treat the secondaries it generates as new tracks
-                auto* parentInfo = dynamic_cast<PaleoSimTrackInformation*>(track->GetUserInformation());
-                //Set it the PaleoSimTrackInformation exists and the parent was externally transported
-                G4bool parentExternallyTransported = parentInfo && parentInfo->externallyTransported;
+                G4int parentPdg = particleDef->GetPDGEncoding();
 
-                //Loop through secondaries
                 for (const auto& sec : *secondaries) {
+                    G4int pdgCode = sec->GetParticleDefinition()->GetPDGEncoding();
 
-                    //Get the PDG code of the secondary. If it's abs. value is less than/equal to a neutron, skip it. 
-                    G4int pdgCode = sec->GetParticleDefinition()->GetPDGEncoding(); //NR target nucleus
-
-                    if (std::abs(pdgCode) <= 2112) continue; 
-
-                    //If we handed the parent of this particle to an external recoil code, we won't store the secondaries.
-                    //The exception to this is heavy secondaries produced from radioactive decays. We'd like both the 
-                    //recoil of the radioactive nuclei, and the heavy produced secondaries. 
                     const G4VProcess* proc = sec->GetCreatorProcess();
-                    if (parentExternallyTransported) {
-                        if ((proc) && (proc)->GetProcessType() != fDecay) {
-                            auto* info = new PaleoSimTrackInformation();
-                            //We aren't recording this. We set it as externally-tracked to avoid skipping it
-                            //and then tracking tertiaries
-                            info->externallyTransported = true;
-                            const_cast<G4Track*>(sec)->SetUserInformation(info);
-                            continue;
-                        }
-                    }
-
-                    //So decays and PKAs should be set here
-                    const G4ThreeVector& position = sec->GetPosition();
-                    const G4ThreeVector& momentumDirection = sec->GetMomentumDirection();
-                    G4double energy = sec->GetKineticEnergy();
-                    G4double NRTime = sec->GetGlobalTime();
-            
                     G4int type = -1;
                     G4int subtype = -1;
                     if (proc) {
                         type = proc->GetProcessType();
                         subtype = proc->GetProcessSubType();
                     }
-                    
-                    fOutputManager.PushRecoilVolumeNumber(vol->volumeNumber);
 
-                    fOutputManager.PushRecoilEventID(eventID);
-                    fOutputManager.PushRecoilEventPDG(pdgCode);
-                    fOutputManager.PushRecoilEventParentPDG(parentPdg);
-                    fOutputManager.PushRecoilEventEnergy(energy);
-                    fOutputManager.PushRecoilEventTime(NRTime);
-                    fOutputManager.PushRecoilEventProcessType(type);
-                    fOutputManager.PushRecoilEventProcessSubType(subtype);
-                    fOutputManager.PushRecoilEventX(position.x());
-                    fOutputManager.PushRecoilEventY(position.y());
-                    fOutputManager.PushRecoilEventZ(position.z());
-                    fOutputManager.PushRecoilEventU(momentumDirection.x());
-                    fOutputManager.PushRecoilEventV(momentumDirection.y());
-                    fOutputManager.PushRecoilEventW(momentumDirection.z());
-                    fOutputManager.IncrementNRecoils();
+                    //Check if this is a light secondary
+                    G4bool isLight = (std::abs(pdgCode) < 1000030000);
+                    //Check if it was created in an elastic scattering process
+                    G4bool isElastic = (type == fElectromagnetic && subtype == fCoulombScattering) || (type == fHadronic && subtype == fHadronElastic);
 
-                    // Mark this recoil as handed to external transporter
-                    auto* info = new PaleoSimTrackInformation();
-                    info->externallyTransported = true;
-                    const_cast<G4Track*>(sec)->SetUserInformation(info);
+                    //Every secondary gets track info, so its own steps know how to treat it
+                    auto* secInfo = new PaleoSimTrackInformation();
+                    const_cast<G4Track*>(sec)->SetUserInformation(secInfo);
+
+                    //Rule 4: anything produced by a cascade member is part of the same cascade
+                    //This is an approximation, a potential TODO is more complicated logic but it should be fine
+                    if (trackInfo->inTrackCascade) {
+                        secInfo->inTrackCascade = true;
+                        continue;
+                    }
+
+                    //Rule 4: anything a getTrack track knocks out elastically is part of its cascade
+                    if (trackInfo->getTrack && isElastic) {
+                        secInfo->inTrackCascade = true;
+                        continue;
+                    }
+
+                    //Rule 1: light secondaries get a bookkeeping entry. Geant4 transports them
+                    if (isLight) {
+                        secInfo->recoilIndex = fOutputManager.PushRecoil(pdgCode, parentPdg, sec->GetKineticEnergy(),
+                                                                         sec->GetPosition(), sec->GetMomentumDirection(),
+                                                                         sec->GetGlobalTime(), type, subtype,
+                                                                         vol->volumeNumber, 0, 0, trackInfo->recoilIndex); //getTrack, groupByParent, parentRecoilIndex)
+                        secInfo->getTrack = false;
+                        continue;
+                    }
+
+                    //Rule 2: heavy knocked out elastically by a bookkeeping track
+                    if (isElastic) {
+                        secInfo->recoilIndex = fOutputManager.PushRecoil(pdgCode, parentPdg, sec->GetKineticEnergy(),
+                                                                         sec->GetPosition(), sec->GetMomentumDirection(),
+                                                                         sec->GetGlobalTime(), type, subtype,
+                                                                         vol->volumeNumber, 1, 1, trackInfo->recoilIndex); //getTrack, groupByParent, parentRecoilIndex)
+                        secInfo->getTrack = true;
+                        continue;
+                    }
+
+                    //Rule 3: heavy created inelastically, whatever its parent
+                    secInfo->recoilIndex = fOutputManager.PushRecoil(pdgCode, parentPdg, sec->GetKineticEnergy(),
+                                                                     sec->GetPosition(), sec->GetMomentumDirection(),
+                                                                     sec->GetGlobalTime(), type, subtype,
+                                                                     vol->volumeNumber, 1, 0, trackInfo->recoilIndex); //getTrack, groupByParent, parentRecoilIndex)
+                    secInfo->getTrack = true;
+                }
+            }
+
+            //////////////////////////////////////////////////////////////////////////////////
+            //Rule 5: end state - where it stops, undergoes an inelastic process, or leaves//
+            //////////////////////////////////////////////////////////////////////////////////
+            //Skip tracks that already left: their end state stays at their first exit
+            if (trackInfo->recoilIndex >= 0 && !trackInfo->leftCrystal) {
+                //Leaving the recoil volume, including leaving the world (post-step volume is null)
+                G4bool leftVolume = !postStepVolume ||
+                    std::find(recoilVolumes.begin(), recoilVolumes.end(), postStepVolume->GetName()) == recoilVolumes.end();
+
+                if (leftVolume) {
+                    fOutputManager.SetRecoilEnd(trackInfo->recoilIndex, postStepPoint->GetKineticEnergy(),
+                                                postStepPoint->GetPosition(), 1);
+                    trackInfo->leftCrystal = true;
+                }
+                else if (track->GetTrackStatus() != fAlive) {
+                    //The track stopped, or was killed by the process that ended this step. If that process was inelastic
+                    //(hadronic but not elastic, or a decay), its energy then is the pre-step energy, since the post-step
+                    //energy is already 0. If it just stopped, its end energy is 0
+                    G4double endEnergy = 0.;
+                    const G4VProcess* endProc = postStepPoint->GetProcessDefinedStep();
+                    if (endProc) {
+                        G4bool hadronicInelastic = (endProc->GetProcessType() == fHadronic &&
+                                                    endProc->GetProcessSubType() != fHadronElastic);
+                        G4bool decay = (endProc->GetProcessType() == fDecay);
+                        if (hadronicInelastic || decay) {
+                            endEnergy = preStepPoint->GetKineticEnergy();
+                        }
+                    }
+                    fOutputManager.SetRecoilEnd(trackInfo->recoilIndex, endEnergy, postStepPoint->GetPosition(), 0);
                 }
             }
         }

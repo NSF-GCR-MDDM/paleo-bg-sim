@@ -253,10 +253,19 @@ void PaleoSimOutputManager::BookRecoil() {
   analysisManager->CreateNtupleDColumn(fRecoilID, "v", fRecoilEventV);
   analysisManager->CreateNtupleDColumn(fRecoilID, "w", fRecoilEventW);
   analysisManager->CreateNtupleDColumn(fRecoilID, "time", fRecoilEventTime);
-  analysisManager->CreateNtupleDColumn(fRecoilID, "processType", fRecoilEventProcessType);
-  analysisManager->CreateNtupleDColumn(fRecoilID, "processSubType", fRecoilEventProcessSubType);
+  analysisManager->CreateNtupleIColumn(fRecoilID, "processType", fRecoilEventProcessType);
+  analysisManager->CreateNtupleIColumn(fRecoilID, "processSubType", fRecoilEventProcessSubType);
   fRecoilNRecoilsCol = analysisManager->CreateNtupleIColumn(fRecoilID, "nRecoils");
   analysisManager->CreateNtupleIColumn(fRecoilID, "volumeNumbers", fRecoilVolumeNumbers);
+  analysisManager->CreateNtupleIColumn(fRecoilID, "getTrack", fRecoilEventGetTrack);
+  analysisManager->CreateNtupleIColumn(fRecoilID, "groupByParent", fRecoilEventGroupByParent);
+  analysisManager->CreateNtupleIColumn(fRecoilID, "recoilIndex", fRecoilEventRecoilIndex);
+  analysisManager->CreateNtupleIColumn(fRecoilID, "parentRecoilIndex", fRecoilEventParentRecoilIndex);
+  analysisManager->CreateNtupleDColumn(fRecoilID, "endEnergy", fRecoilEventEndEnergy);
+  analysisManager->CreateNtupleDColumn(fRecoilID, "endX", fRecoilEventEndX);
+  analysisManager->CreateNtupleDColumn(fRecoilID, "endY", fRecoilEventEndY);
+  analysisManager->CreateNtupleDColumn(fRecoilID, "endZ", fRecoilEventEndZ);
+  analysisManager->CreateNtupleIColumn(fRecoilID, "leftCrystal", fRecoilEventLeftCrystal);
 
   analysisManager->FinishNtuple(fRecoilID);
 }
@@ -384,20 +393,120 @@ void PaleoSimOutputManager::FillSecondaryCaptureTreeEvent() {
   analysisManager->AddNtupleRow(fSecondaryCaptureID);
 }
 
+int PaleoSimOutputManager::PushRecoil(int pdg, int parentPdg, double energy, const G4ThreeVector& position,
+                                      const G4ThreeVector& direction, double time, int processType, int processSubType,
+                                      int volumeNumber, int getTrack, int groupByParent, int parentRecoilIndex) {
+  RecoilEntry entry;
+  entry.pdg = pdg;
+  entry.parentPdg = parentPdg;
+  entry.energy = energy;
+  entry.position = position;
+  entry.direction = direction;
+  entry.time = time;
+  entry.processType = processType;
+  entry.processSubType = processSubType;
+  entry.volumeNumber = volumeNumber;
+  entry.getTrack = getTrack;
+  entry.groupByParent = groupByParent;
+  entry.parentRecoilIndex = parentRecoilIndex;
+
+  //End state defaults. Overwritten by SetRecoilEnd when the track stops, undergoes an inelastic process,
+  //or leaves the crystal
+  entry.endEnergy = 0.;
+  entry.endPosition = position;
+  entry.leftCrystal = 0;
+
+  fStagedRecoils.push_back(entry);
+
+  //Index of this entry among the event's staged recoils
+  return static_cast<int>(fStagedRecoils.size()) - 1;
+}
+
+void PaleoSimOutputManager::SetRecoilEnd(int idx, double energy, const G4ThreeVector& position, int leftCrystal) {
+  fStagedRecoils[idx].endEnergy = energy;
+  fStagedRecoils[idx].endPosition = position;
+  fStagedRecoils[idx].leftCrystal = leftCrystal;
+}
 
 // Fill recoil tree
 void PaleoSimOutputManager::FillRecoilTreeEvent() {
-  if (fRecoilID < 0) return;
+  //If the recoil tree isn't booked, nothing to fill
+  if (fRecoilID < 0) {
+    return;
+  }
+  
+  //Step through recoils, checking if getTrack is set to 1, if so we keep it in the output.
+  //Then we mark all its parents as being in the output.
+  int nStaged = static_cast<int>(fStagedRecoils.size());
+  std::vector<bool> recoilsToWrite(nStaged, false);
+  for (int i = 0; i < nStaged; i++) {
+    if (fStagedRecoils[i].getTrack == 0) {
+      continue;
+    }
+
+    recoilsToWrite[i] = true;
+    int parentIdx = fStagedRecoils[i].parentRecoilIndex;
+    //While it has a parent, mark all the parents as toWrite (provided we havent already marked it as toWrite )
+    while (parentIdx >= 0 && recoilsToWrite[parentIdx]==false) {
+      recoilsToWrite[parentIdx] = true;
+      parentIdx = fStagedRecoils[parentIdx].parentRecoilIndex;
+    }
+  }
+
+  //Index of each written recoil in the output vectors
+  std::vector<int> newIndex(nStaged, -1);
+  int nWritten = 0;
+  for (int i = 0; i < nStaged; i++) {
+    if (recoilsToWrite[i]==true) {
+      newIndex[i] = nWritten;
+      nWritten++;
+    }
+  }
+
+  //Copy written recoils into the column vectors, with renumbered indices
+  for (int i = 0; i < nStaged; i++) {
+    if (!recoilsToWrite[i]) {
+      continue;
+    }
+    const RecoilEntry& entry = fStagedRecoils[i];
+
+    int parentIndex = -1;
+    if (entry.parentRecoilIndex >= 0) {
+      parentIndex = newIndex[entry.parentRecoilIndex];
+    }
+
+    fRecoilEventPDGCode.push_back(entry.pdg);
+    fRecoilEventParentPDGCode.push_back(entry.parentPdg);
+    fRecoilEventEnergy.push_back(entry.energy);
+    fRecoilEventX.push_back(entry.position.x());
+    fRecoilEventY.push_back(entry.position.y());
+    fRecoilEventZ.push_back(entry.position.z());
+    fRecoilEventU.push_back(entry.direction.x());
+    fRecoilEventV.push_back(entry.direction.y());
+    fRecoilEventW.push_back(entry.direction.z());
+    fRecoilEventTime.push_back(entry.time);
+    fRecoilEventProcessType.push_back(entry.processType);
+    fRecoilEventProcessSubType.push_back(entry.processSubType);
+    fRecoilVolumeNumbers.push_back(entry.volumeNumber);
+    fRecoilEventGetTrack.push_back(entry.getTrack);
+    fRecoilEventGroupByParent.push_back(entry.groupByParent);
+    fRecoilEventRecoilIndex.push_back(newIndex[i]);
+    fRecoilEventParentRecoilIndex.push_back(parentIndex);
+    fRecoilEventEndEnergy.push_back(entry.endEnergy);
+    fRecoilEventEndX.push_back(entry.endPosition.x());
+    fRecoilEventEndY.push_back(entry.endPosition.y());
+    fRecoilEventEndZ.push_back(entry.endPosition.z());
+    fRecoilEventLeftCrystal.push_back(entry.leftCrystal);
+  }
+  fNRecoils = nWritten;
   if (fNRecoils == 0) return;
 
   auto* analysisManager = G4RootAnalysisManager::Instance();
 
   analysisManager->FillNtupleIColumn(fRecoilID, fRecoilEventIDCol, fRecoilEventID);
   analysisManager->FillNtupleIColumn(fRecoilID, fRecoilNRecoilsCol, fNRecoils);
-
   analysisManager->AddNtupleRow(fRecoilID);
 }
-
 
 void PaleoSimOutputManager::ClearPrimariesTreeEvent() {
   fPrimaryEventID = -1;
@@ -469,6 +578,16 @@ void PaleoSimOutputManager::ClearRecoilTreeEvent() {
   fRecoilEventProcessType.clear();
   fRecoilEventProcessSubType.clear();
   fRecoilVolumeNumbers.clear();
+  fRecoilEventGetTrack.clear();
+  fRecoilEventGroupByParent.clear();
+  fRecoilEventRecoilIndex.clear();
+  fRecoilEventParentRecoilIndex.clear();
+  fRecoilEventEndEnergy.clear();
+  fRecoilEventEndX.clear();
+  fRecoilEventEndY.clear();
+  fRecoilEventEndZ.clear();
+  fRecoilEventLeftCrystal.clear();
+  fStagedRecoils.clear();
 }
 
 

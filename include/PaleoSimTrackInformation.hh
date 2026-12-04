@@ -4,17 +4,19 @@
 #include "G4VUserTrackInformation.hh"
 #include "globals.hh"
 
-// Per-track information attached to nuclear recoils recorded in the recoil tree.
-// externallyTransported marks recoils whose subsequent transport (including their EM knock-on
-// cascade) is to be simulated by an external track simulation software, like SRIM,
-// so the stepping action can skip those knock-ons.
+// Per-track information for the recoil tree.
+// recoilIndex: this track's entry in the current event's recoil tree vectors, -1 if it has none. 
+//              Used to point children at their parent and to fill in the end state.
+// getTrack: True if this track can use an external track sampler, false for bookkeeping entries which Geant4 transports.
+// inTrackCascade: Knocked out elastically by a getTrack heavy, or any secondary from one of these knocked-out particles.
+//                 External track samplers handle these, so they are not recorded
 class PaleoSimTrackInformation : public G4VUserTrackInformation {
   public:
       PaleoSimTrackInformation() = default;
 
-      G4bool externallyTransported = false;
+      G4int recoilIndex = -1;
+      G4bool getTrack = false;
+      G4bool inTrackCascade = false;
 
       void Print() const override {};
 };
-
-#endif

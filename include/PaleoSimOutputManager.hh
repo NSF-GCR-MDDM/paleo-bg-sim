@@ -5,6 +5,7 @@
 #include <string>
 
 #include "globals.hh"
+#include "G4ThreeVector.hh"
 #include "PaleoSimMessenger.hh"
 
 class PaleoSimOutputManager {
@@ -83,20 +84,14 @@ public:
     void FillRecoilTreeEvent();
     void ClearRecoilTreeEvent();
     void PushRecoilEventID(int val) { fRecoilEventID = val; };
-    void PushRecoilEventPDG(int val) { fRecoilEventPDGCode.push_back(val); };
-    void PushRecoilEventParentPDG(int val) { fRecoilEventParentPDGCode.push_back(val); };
-    void PushRecoilEventEnergy(double val) { fRecoilEventEnergy.push_back(val); };
-    void PushRecoilEventX(double val) { fRecoilEventX.push_back(val); };
-    void PushRecoilEventY(double val) { fRecoilEventY.push_back(val); };
-    void PushRecoilEventZ(double val) { fRecoilEventZ.push_back(val); };
-    void PushRecoilEventU(double val) { fRecoilEventU.push_back(val); };
-    void PushRecoilEventV(double val) { fRecoilEventV.push_back(val); };
-    void PushRecoilEventW(double val) { fRecoilEventW.push_back(val); };
-    void PushRecoilEventTime(double val) { fRecoilEventTime.push_back(val); };
-    void PushRecoilEventProcessType(double val) { fRecoilEventProcessType.push_back(val); };
-    void PushRecoilEventProcessSubType(double val) { fRecoilEventProcessSubType.push_back(val); };
-    void IncrementNRecoils() { fNRecoils++; };
-    void PushRecoilVolumeNumber(int val) { fRecoilVolumeNumbers.push_back(val); };
+    //Add one recoil entry. End state starts as: endEnergy 0, end position = creation position, leftCrystal 0.
+    //Returns the entry's index among this event's staged recoils, for parentRecoilIndex and SetRecoilEnd.
+    //Indices are renumbered when the kept entries are written at the end of the event
+    int PushRecoil(int pdg, int parentPdg, double energy, const G4ThreeVector& position,
+                   const G4ThreeVector& direction, double time, int processType, int processSubType,
+                   int volumeNumber, int getTrack, int groupByParent, int parentRecoilIndex);
+    //Overwrite the end state of an existing recoil (where it stops, undergoes an inelastic process, or leaves the crystal)
+    void SetRecoilEnd(int idx, double energy, const G4ThreeVector& position, int leftCrystal);
 
     //Writing output
     void WriteVRMLGeometry(const G4String& vrmlFilename);
@@ -220,7 +215,7 @@ private:
     std::vector<double> fSecondary_entryU, fSecondary_entryV, fSecondary_entryW;
     std::vector<double> fSecondary_creationZ;
 
-    //Recoil Tree variables
+    //Recoil tree variables
     int fRecoilEventID = -1;
     std::vector<int> fRecoilEventPDGCode, fRecoilEventParentPDGCode;
     int fNRecoils = 0;
@@ -228,9 +223,34 @@ private:
     std::vector<double> fRecoilEventTime;
     std::vector<double> fRecoilEventX, fRecoilEventY, fRecoilEventZ;
     std::vector<double> fRecoilEventU, fRecoilEventV, fRecoilEventW;
-    std::vector<double> fRecoilEventProcessType;
-    std::vector<double> fRecoilEventProcessSubType;
+    std::vector<int> fRecoilEventProcessType;
+    std::vector<int> fRecoilEventProcessSubType;
     std::vector<int> fRecoilVolumeNumbers;
+    std::vector<int> fRecoilEventGetTrack, fRecoilEventGroupByParent;
+    std::vector<int> fRecoilEventRecoilIndex, fRecoilEventParentRecoilIndex;
+    std::vector<double> fRecoilEventEndEnergy;
+    std::vector<double> fRecoilEventEndX, fRecoilEventEndY, fRecoilEventEndZ;
+    std::vector<int> fRecoilEventLeftCrystal;
+    //One recoil entry, staged during the event. At the end of the event, FillRecoilTreeEvent copies the
+    //kept entries into the column vectors above
+    struct RecoilEntry {
+      int pdg;
+      int parentPdg;
+      double energy;
+      G4ThreeVector position;
+      G4ThreeVector direction;
+      double time;
+      int processType;
+      int processSubType;
+      int volumeNumber;
+      int getTrack;
+      int groupByParent;
+      int parentRecoilIndex;
+      double endEnergy;
+      G4ThreeVector endPosition;
+      int leftCrystal;
+    };
+    std::vector<RecoilEntry> fStagedRecoils;
 };
 
 #endif
