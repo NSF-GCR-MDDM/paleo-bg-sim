@@ -4,6 +4,9 @@
 #include "G4Exception.hh"
 #include "G4Threading.hh"
 #include "G4ThreeVector.hh"
+#include "G4ProcessType.hh"
+#include "G4HadronicProcessType.hh"
+#include "G4EmProcessSubType.hh"
 
 #include <filesystem>
 #include <string>
@@ -456,14 +459,57 @@ void PaleoSimOutputManager::AssignDamageOwnership() {
   }
 }
 
+//Identify elastic nuclear scattering
+bool PaleoSimOutputManager::IsElasticInteraction(const InteractionRecord& interaction) {
+  return (interaction.processType == fHadronic && interaction.processSubType == fHadronElastic) ||
+         (interaction.processType == fElectromagnetic && interaction.processSubType == fCoulombScattering);
+}
+
+
+//Identify interactions requiring explicit recoil track splitting
+void PaleoSimOutputManager::IdentifyTrackSplits() {
+  for (auto& interaction : fStagedInteractions) {
+
+    //Only lattice recoil tracks require splitting under our default damage model
+    const auto& projectile = GetParticle(interaction.projectileIndex);
+    if (!projectile.isLatticeRecoil) continue;
+
+    //Identify nuclear reactions, decays and de-excitations
+    bool isNonelastic = interaction.processType == fHadronic && !IsElasticInteraction(interaction);
+    bool isDecay = interaction.processType == fDecay;
+
+    if (!isNonelastic && !isDecay) continue;
+
+    interaction.requiresSplit = true;
+
+    //Preserve ancestral collisions within the lattice recoil cascade
+    int particleIndex = interaction.projectileIndex;
+
+    while (particleIndex >= 0) {
+      const auto& particle = GetParticle(particleIndex);
+      if (particle.creationInteractionIndex < 0) break;
+
+      auto& creation = GetInteraction(particle.creationInteractionIndex);
+      const auto& parent = GetParticle(creation.projectileIndex);
+
+      //Stop at the beginning of the lattice recoil cascade
+      if (!parent.isLatticeRecoil) break;
+
+      creation.requiresSplit = true;
+      particleIndex = creation.projectileIndex;
+    }
+  }
+}
+
 // Fill recoil tree
 void PaleoSimOutputManager::FillRecoilTreeEvent() {
   //If the recoil tree isn't booked, nothing to fill
   if (fRecoilID < 0) {
     return;
   }
-  
-  AssignDamageOwnership();
+
+  AssignDamageOwnership(); 
+  IdentifyTrackSplits();
 
   //Keep every host recoil (getTrack 1) and every entry it descends from
   int nStaged = static_cast<int>(fStagedRecoils.size());

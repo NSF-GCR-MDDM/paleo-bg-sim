@@ -131,7 +131,9 @@ public:
         int survivingProjectileIndex = -1;
         int survivingTargetIndex = -1;
 
-        bool potentialVacancy = false;
+        bool potentialVacancy = false;        
+        //Assigned during end-of-event processing
+        bool requiresSplit = false;
     };
     //Stage particle and interaction records
     int PushParticle(const ParticleRecord& entry);
@@ -159,7 +161,9 @@ private:
     //End-of-event particle classification
     static bool IsIon(int pdg);
     void AssignDamageOwnership();
-
+    static bool IsElasticInteraction(const InteractionRecord& interaction);
+    void IdentifyTrackSplits();
+    
     //Run-level ntuples
     void FillRunLevelNtuples();
 
