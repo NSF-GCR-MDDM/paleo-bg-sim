@@ -7,6 +7,8 @@
 #include "G4ProcessType.hh"
 #include "G4HadronicProcessType.hh"
 #include "G4EmProcessSubType.hh"
+#include "G4SystemOfUnits.hh"
+#include "G4ios.hh"
 
 #include <filesystem>
 #include <string>
@@ -501,15 +503,57 @@ void PaleoSimOutputManager::IdentifyTrackSplits() {
   }
 }
 
+//Temporary diagnostic output for staged event records
+void PaleoSimOutputManager::PrintStagedEvent() const {
+  if (fStagedInteractions.empty()) return;
+
+  G4cout << "\n========== History " << fRecoilEventID << " ==========" << G4endl;
+  G4cout << "Particles: " << fStagedParticles.size() << G4endl;
+  G4cout << "Interactions: " << fStagedInteractions.size() << G4endl;
+
+  G4cout << "\nPARTICLES" << G4endl;
+  G4cout << "Index Parent Creation PDG Energy(eV) Lattice PhysicalID Owner" << G4endl;
+
+  for (int i = 0; i < static_cast<int>(fStagedParticles.size()); i++) {
+    const auto& p = fStagedParticles[i];
+
+    G4cout << i << " " << p.parentIndex << " " << p.creationInteractionIndex << " ";
+    G4cout << p.pdg << " " << p.initialEnergy/eV << " " << p.isLatticeRecoil << " ";
+    G4cout << p.physicalIndex << " " << p.damageOwnerIndex << G4endl;
+  }
+
+  G4cout << "\nINTERACTIONS" << G4endl;
+  G4cout << "Index Projectile Type Subtype Z A PreE(eV) Ein(eV) Eout(eV) SurvProj SurvTarget Vacancy Split Secondaries" << G4endl;
+
+  for (int i = 0; i < static_cast<int>(fStagedInteractions.size()); i++) {
+    const auto& r = fStagedInteractions[i];
+
+    G4cout << i << " " << r.projectileIndex << " " << r.processType << " " << r.processSubType << " ";
+    G4cout << r.targetZ << " " << r.targetA << " ";
+    G4cout << r.preStepEnergy/eV << " " << r.incomingEnergy/eV << " " << r.outgoingProjectileEnergy/eV << " ";
+    G4cout << r.survivingProjectileIndex << " " << r.survivingTargetIndex << " ";
+    G4cout << r.potentialVacancy << " " << r.requiresSplit << " [";
+
+    for (int index : r.secondaryIndices) {
+      G4cout << index << " ";
+    }
+
+    G4cout << "]" << G4endl;
+  }
+
+  G4cout << "========================================\n" << G4endl;
+}
+
 // Fill recoil tree
 void PaleoSimOutputManager::FillRecoilTreeEvent() {
   //If the recoil tree isn't booked, nothing to fill
   if (fRecoilID < 0) {
     return;
   }
-
-  AssignDamageOwnership(); 
+  
+  AssignDamageOwnership();
   IdentifyTrackSplits();
+  PrintStagedEvent(); //Temporary diagnostic
 
   //Keep every host recoil (getTrack 1) and every entry it descends from
   int nStaged = static_cast<int>(fStagedRecoils.size());
