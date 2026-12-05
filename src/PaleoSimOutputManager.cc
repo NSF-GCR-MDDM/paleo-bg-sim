@@ -52,7 +52,7 @@ void PaleoSimOutputManager::Book() {
 // Open output file and write run-level information
 void PaleoSimOutputManager::BeginOfRun() {
   //Get output file, check the path to it exists
-  std::filesystem::path outputPath(fMessenger.GetOutputPath());
+  std::filesystem::path outputPath(std::string(fMessenger.GetOutputPath())); 
   std::filesystem::path outputDir = outputPath.parent_path();
   if (!G4Threading::IsWorkerThread()) {
     if (!outputDir.empty() && !std::filesystem::is_directory(outputDir)) {
