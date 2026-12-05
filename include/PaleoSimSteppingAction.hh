@@ -21,6 +21,7 @@ public:
     
 private:    
     static std::pair<G4int, G4int> GetNuclearZA(G4int pdg);
+    void ClassifyInteraction(PaleoSimOutputManager::InteractionRecord& interaction, G4bool projectileIsLatticeRecoil);
 
     PaleoSimMessenger& fMessenger;
     PaleoSimOutputManager& fOutputManager;
