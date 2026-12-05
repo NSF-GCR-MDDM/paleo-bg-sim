@@ -504,16 +504,49 @@ void PaleoSimOutputManager::IdentifyTrackSplits() {
 }
 
 void PaleoSimOutputManager::BuildDamageSegments() {
+  std::vector<int> activeSegments(fStagedParticles.size(), -1);
+
   for (int i = 0; i < static_cast<int>(fStagedInteractions.size()); i++) {
     const auto& interaction = GetInteraction(i);
+    const auto& projectile = GetParticle(interaction.projectileIndex);
+
+    //Terminate the active segment at a preserved interaction
+    if (projectile.isLatticeRecoil && interaction.requiresSplit) {
+      int segmentIndex = activeSegments.at(interaction.projectileIndex);
+
+      if (segmentIndex < 0) {
+        G4Exception("BuildDamageSegments", "DAMAGE001", FatalException, "Missing active damage segment");
+      }
+
+      auto& segment = fDamageSegments.at(segmentIndex);
+      segment.endEnergy = interaction.incomingEnergy;
+      segment.endInteractionIndex = i;
+      activeSegments[interaction.projectileIndex] = -1;
+
+      //Start a continuation segment if the projectile survives
+      int survivorIndex = interaction.survivingProjectileIndex;
+      if (survivorIndex >= 0) {
+        const auto& survivor = GetParticle(survivorIndex);
+        bool sameTrack = survivorIndex == interaction.projectileIndex;
+
+        DamageSegment continuation;
+        continuation.particleIndex = survivorIndex;
+        continuation.startInteractionIndex = i;
+        continuation.startEnergy = sameTrack ? interaction.outgoingProjectileEnergy : survivor.initialEnergy;
+        continuation.direction = sameTrack ? interaction.outgoingProjectileDirection : survivor.initialDirection;
+        continuation.position = interaction.position;
+        continuation.time = interaction.time;
+
+        activeSegments[survivorIndex] = fDamageSegments.size();
+        fDamageSegments.push_back(continuation);
+      }
+    }
+
+    //Start a segment for an explicitly retained lattice target
     if (interaction.survivingTargetIndex < 0) continue;
 
-    const auto& projectile = GetParticle(interaction.projectileIndex);
     const auto& target = GetParticle(interaction.survivingTargetIndex);
-
     if (!target.isLatticeRecoil) continue;
-
-    //Ordinary lattice cascade descendants are handled internally by TRIM
     if (projectile.isLatticeRecoil && !interaction.requiresSplit) continue;
 
     DamageSegment segment;
@@ -525,6 +558,7 @@ void PaleoSimOutputManager::BuildDamageSegments() {
     segment.time = target.initialTime;
     segment.potentialVacancy = interaction.potentialVacancy;
 
+    activeSegments[segment.particleIndex] = fDamageSegments.size();
     fDamageSegments.push_back(segment);
   }
 }
