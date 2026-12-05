@@ -14,6 +14,7 @@
 #include "G4Material.hh"
 #include "G4PhysicalConstants.hh"
 #include <cmath>
+#include <map>
 
 PaleoSimSteppingAction::PaleoSimSteppingAction(PaleoSimMessenger& messenger, 
                                                PaleoSimOutputManager& manager)
@@ -263,6 +264,8 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                                                     0, -1); //getTrack, parentRecoilIndex
             }
 
+            //Interaction indices for processes contributing secondaries during this step
+            std::map<const G4VProcess*, int> interactionIndices;
             //Step through secondaries
             auto secondaries = step->GetSecondaryInCurrentStep();
             if (secondaries) {
@@ -275,20 +278,42 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                     const G4VProcess* proc = sec->GetCreatorProcess();
                     G4int type = proc ? proc->GetProcessType() : -1;
                     G4int subtype = proc ? proc->GetProcessSubType() : -1;
+                    //Stage the creation interaction if not already recorded
+                    if (interactionIndices.count(proc) == 0) {
+                        PaleoSimOutputManager::InteractionRecord interaction;
+                        interaction.projectileIndex = trackInfo->particleIndex;
+                        interaction.volumeNumber = vol->volumeNumber;
+
+                        interaction.processType = type;
+                        interaction.processSubType = subtype;
+
+                        interaction.position = sec->GetPosition();
+                        interaction.time = sec->GetGlobalTime();
+
+                        interaction.preStepEnergy = preStepPoint->GetKineticEnergy();
+                        interaction.incomingEnergy = interaction.preStepEnergy;
+                        interaction.incomingDirection = preStepPoint->GetMomentumDirection();
+
+                        interactionIndices[proc] = fOutputManager.PushInteraction(interaction);
+                    }
+
+                    G4int interactionIndex = interactionIndices.at(proc);
                     G4int Z = std::lround(sec->GetParticleDefinition()->GetPDGCharge()/eplus);
                     G4int A = sec->GetParticleDefinition()->GetBaryonNumber();
-                    
+
                     auto* secInfo = new PaleoSimTrackInformation();
                     //Stage every secondary to preserve complete ancestry
                     PaleoSimOutputManager::ParticleRecord entry;
                     entry.pdg = pdgCode;
                     entry.parentIndex = trackInfo->particleIndex;
+                    entry.creationInteractionIndex = interactionIndex;
                     entry.volumeNumber = vol->volumeNumber;
                     entry.initialEnergy = sec->GetKineticEnergy();
                     entry.initialPosition = sec->GetPosition();
                     entry.initialDirection = sec->GetMomentumDirection();
                     entry.initialTime = sec->GetGlobalTime();
                     secInfo->particleIndex = fOutputManager.PushParticle(entry);
+                    fOutputManager.GetInteraction(interactionIndex).secondaryIndices.push_back(secInfo->particleIndex);
 
                     secInfo->isHost = fHostIsotopes.count({Z, A}) > 0;
                     const_cast<G4Track*>(sec)->SetUserInformation(secInfo);
