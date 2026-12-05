@@ -306,6 +306,22 @@ private:
     //Intermediate particle and interaction records
     std::vector<ParticleRecord> fStagedParticles;
     std::vector<InteractionRecord> fStagedInteractions;
+    //Damage segments constructed during end-of-event processing
+    struct DamageSegment {
+        int particleIndex = -1;
+        int startInteractionIndex = -1;
+        int endInteractionIndex = -1;
+
+        double startEnergy = 0.;
+        double endEnergy = 0.;
+
+        G4ThreeVector position;
+        G4ThreeVector direction;
+        double time = 0.;
+
+        bool potentialVacancy = false;
+    };
+    std::vector<DamageSegment> fDamageSegments;
 };
 
 #endif

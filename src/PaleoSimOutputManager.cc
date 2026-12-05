@@ -550,10 +550,10 @@ void PaleoSimOutputManager::FillRecoilTreeEvent() {
   if (fRecoilID < 0) {
     return;
   }
-  
+
   AssignDamageOwnership();
   IdentifyTrackSplits();
-  PrintStagedEvent(); //Temporary diagnostic
+  //PrintStagedEvent(); //Temporary diagnostic
 
   //Keep every host recoil (getTrack 1) and every entry it descends from
   int nStaged = static_cast<int>(fStagedRecoils.size());
@@ -694,6 +694,7 @@ void PaleoSimOutputManager::ClearRecoilTreeEvent() {
   fStagedRecoils.clear();
   fStagedParticles.clear();
   fStagedInteractions.clear();
+  fDamageSegments.clear();
 }
 
 
