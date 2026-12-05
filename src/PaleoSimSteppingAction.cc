@@ -11,6 +11,8 @@
 #include "PaleoSimEventAction.hh"
 #include "PaleoSimTrackInformation.hh"
 #include "G4HadronicProcessType.hh"
+#include "G4HadronicProcess.hh"
+#include "G4Nucleus.hh"
 #include "G4EmProcessSubType.hh"
 #include "G4Material.hh"
 #include "G4PhysicalConstants.hh"
@@ -208,7 +210,7 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
             }
         }
     }
-    
+
     /////////////////////////////////
     // RECOIL AND DAMAGE RECORDING //
     /////////////////////////////////
@@ -315,7 +317,20 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                     entry.initialTime = sec->GetGlobalTime();
                     secInfo->particleIndex = fOutputManager.PushParticle(entry);
                     fOutputManager.GetInteraction(interactionIndex).secondaryIndices.push_back(secInfo->particleIndex);
+                    //For Coulomb scattering, the secondary nucleus is the target
+                    if (type == fElectromagnetic && subtype == fCoulombScattering) {
+                        auto& interaction = fOutputManager.GetInteraction(interactionIndex);
 
+                        if (interaction.secondaryIndices.size() == 1 && Z > 0 && A >= Z) {
+                            interaction.targetZ = Z;
+                            interaction.targetA = A;
+                        }
+                        else {
+                            interaction.targetZ = -1;
+                            interaction.targetA = -1;
+                        }
+                    }
+                    
                     secInfo->isHost = fHostIsotopes.count({Z, A}) > 0;
                     const_cast<G4Track*>(sec)->SetUserInformation(secInfo);
                     G4bool secondaryIsElastic = (type == fElectromagnetic && subtype == fCoulombScattering) || (type == fHadronic && subtype == fHadronElastic);
@@ -374,6 +389,21 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
 
                     interaction.position = postStepPoint->GetPosition();
                     interaction.time = postStepPoint->GetGlobalTime();
+
+                    //Identify the target nucleus for hadronic interactions
+                    if (stepType == fHadronic) {
+                        const auto* hadronicProc = dynamic_cast<const G4HadronicProcess*>(stepProc);
+
+                        if (hadronicProc) {
+                            const G4Nucleus* target = hadronicProc->GetTargetNucleus();
+
+                            if (target && target->GetZ_asInt() > 0 &&
+                                target->GetA_asInt() >= target->GetZ_asInt()) {
+                                interaction.targetZ = target->GetZ_asInt();
+                                interaction.targetA = target->GetA_asInt();
+                            }
+                        }
+                    }
 
                     G4TrackStatus status = track->GetTrackStatus();
 
