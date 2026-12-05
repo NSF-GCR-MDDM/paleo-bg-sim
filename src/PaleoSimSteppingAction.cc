@@ -414,7 +414,119 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                     }
                 }
             }
+
+            //Identify surviving nuclei in each recorded interaction
+            for (const auto& item : interactionIndices) {
+                auto& interaction = fOutputManager.GetInteraction(item.second);
+
+                G4bool isCoulomb =
+                    interaction.processType == fElectromagnetic &&
+                    interaction.processSubType == fCoulombScattering;
+
+                G4bool isHadronic = interaction.processType == fHadronic;
+                G4bool isDecay = interaction.processType == fDecay;
+
+                G4bool isElastic = isCoulomb ||
+                    (isHadronic && interaction.processSubType == fHadronElastic);
+
+                if (!isHadronic && !isCoulomb && !isDecay) continue;
+
+                auto projectileZA = GetNuclearZA(
+                    fOutputManager.GetParticle(interaction.projectileIndex).pdg);
+
+                std::pair<G4int, G4int> targetZA = {
+                    interaction.targetZ, interaction.targetA
+                };
+
+                G4bool hasTarget = interaction.targetZ > 0 &&
+                                   interaction.targetA >= interaction.targetZ;
+
+                G4bool projectileContinues =
+                    interaction.survivingProjectileIndex == interaction.projectileIndex;
+
+                std::vector<int> projectileMatches;
+                std::vector<int> targetMatches;
+
+                //Identify candidate surviving nuclei
+                for (int index : interaction.secondaryIndices) {
+                    auto secondaryZA = GetNuclearZA(
+                        fOutputManager.GetParticle(index).pdg);
+
+                    if (!projectileContinues && projectileZA.second > 0 &&
+                        secondaryZA == projectileZA) {
+                        projectileMatches.push_back(index);
+                    }
+
+                    if (hasTarget && secondaryZA == targetZA) {
+                        targetMatches.push_back(index);
+                    }
+                }
+
+                //Ordinary elastic scattering with one explicit target recoil
+                if (isElastic && interaction.secondaryIndices.size() == 1 &&
+                    targetMatches.size() == 1) {
+                    interaction.survivingTargetIndex = targetMatches.front();
+                }
+                else {
+                    //Projectile and target identities cannot be distinguished
+                    //if they have identical Z,A and neither is independently identified
+                    G4bool ambiguousIdentity = hasTarget &&
+                        !projectileContinues && projectileZA == targetZA;
+
+                    if (!ambiguousIdentity) {
+                        if (targetMatches.size() == 1) {
+                            interaction.survivingTargetIndex = targetMatches.front();
+                        }
+
+                        if (!isCoulomb && (isDecay || hasTarget) &&
+                            projectileMatches.size() == 1) {
+                            interaction.survivingProjectileIndex =
+                                projectileMatches.front();
+                        }
+                    }
+                }
+
+                //A surviving target is a displaced lattice nucleus
+                if (interaction.survivingTargetIndex >= 0) {
+                    fOutputManager.GetParticle(
+                        interaction.survivingTargetIndex).isLatticeRecoil = true;
+                }
+
+                //A surviving projectile inherits its previous classification
+                if (interaction.survivingProjectileIndex >= 0) {
+                    fOutputManager.GetParticle(
+                        interaction.survivingProjectileIndex).isLatticeRecoil =
+                        trackInfo->isLatticeRecoil;
+                }
+            }
+            
+            //Propagate lattice recoil classification to secondary tracks
+            if (secondaries) {
+                for (const auto& sec : *secondaries) {
+                    auto* secInfo = dynamic_cast<PaleoSimTrackInformation*>(
+                        sec->GetUserInformation());
+
+                    if (secInfo && secInfo->particleIndex >= 0) {
+                        secInfo->isLatticeRecoil =
+                            fOutputManager.GetParticle(
+                                secInfo->particleIndex).isLatticeRecoil;
+                    }
+                }
+            }
         }
     }
     prevVolume = preStepPoint->GetPhysicalVolume();
+}
+
+
+//Return (Z, A), ignoring nuclear excitation state
+static std::pair<G4int, G4int> GetNuclearZA(G4int pdg) {
+    if (pdg == 2212) return {1, 1}; //Proton
+    if (pdg == 2112) return {0, 1}; //Neutron
+
+    if (pdg >= 1000000000 && pdg < 1010000000) {
+        return {(pdg / 10000) % 1000, (pdg / 10) % 1000};
+    }
+
+    return {-1, -1}; //Not an ordinary nucleus
 }

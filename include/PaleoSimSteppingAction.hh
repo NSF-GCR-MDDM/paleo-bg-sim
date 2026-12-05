@@ -1,6 +1,7 @@
 #ifndef PALEOSIMSTEPPINGACTION_HH
 #define PALEOSIMSTEPPINGACTION_HH
 #include <set>
+#include <utility>
 #include "G4UserSteppingAction.hh"
 #include "G4Step.hh"
 #include "G4Track.hh"
@@ -18,7 +19,9 @@ public:
 
     virtual void UserSteppingAction(const G4Step* step) override;
     
-private:
+private:    
+    static std::pair<G4int, G4int> GetNuclearZA(G4int pdg);
+
     PaleoSimMessenger& fMessenger;
     PaleoSimOutputManager& fOutputManager;
     
