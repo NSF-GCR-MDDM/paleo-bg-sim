@@ -577,6 +577,48 @@ void PaleoSimOutputManager::BuildDamageSegments() {
   }
 }
 
+bool PaleoSimOutputManager::IsIndependentIon(int particleIndex) const {
+  const auto& particle = GetParticle(particleIndex);
+  return IsIon(particle.pdg) && particle.physicalIndex == particleIndex && particle.damageOwnerIndex == particleIndex;
+}
+
+void PaleoSimOutputManager::SelectRecoilParticles() {
+  std::vector<bool> keep(fStagedParticles.size(), false);
+
+  //Keep independent physical ions
+  for (int i = 0; i < static_cast<int>(fStagedParticles.size()); i++) {
+    if (IsIndependentIon(i)) keep[i] = true;
+  }
+
+  //Keep projectiles needed for preserved interactions and standalone vacancies
+  for (const auto& interaction : fStagedInteractions) {
+    if (interaction.requiresSplit) keep[interaction.projectileIndex] = true;
+  }
+
+  for (const auto& segment : fDamageSegments) {
+    if (segment.particleIndex < 0) {
+      keep[GetInteraction(segment.startInteractionIndex).projectileIndex] = true;
+    }
+  }
+
+  //Retain ancestry of selected particles
+  for (int i = static_cast<int>(fStagedParticles.size()) - 1; i >= 0; i--) {
+    if (!keep[i]) continue;
+    int parentIndex = GetParticle(i).parentIndex;
+    if (parentIndex >= 0) keep[parentIndex] = true;
+  }
+
+  //Assign output indices
+  fParticleToRecoilIndex.assign(fStagedParticles.size(), -1);
+
+  for (int i = 0; i < static_cast<int>(fStagedParticles.size()); i++) {
+    if (!keep[i]) continue;
+    fParticleToRecoilIndex[i] = fRecoilParticleIndices.size();
+    fRecoilParticleIndices.push_back(i);
+  }
+}
+
+
 //Temporary diagnostic output for staged event records
 void PaleoSimOutputManager::PrintStagedEvent() const {
   if (fStagedInteractions.empty()) return;
@@ -628,6 +670,7 @@ void PaleoSimOutputManager::FillRecoilTreeEvent() {
   AssignDamageOwnership();
   IdentifyTrackSplits();
   BuildDamageSegments();
+  SelectRecoilParticles();
   //PrintStagedEvent(); //Temporary diagnostic
 
   //Keep every host recoil (getTrack 1) and every entry it descends from
@@ -770,6 +813,8 @@ void PaleoSimOutputManager::ClearRecoilTreeEvent() {
   fStagedParticles.clear();
   fStagedInteractions.clear();
   fDamageSegments.clear();
+  fRecoilParticleIndices.clear();
+  fParticleToRecoilIndex.clear();
 }
 
 

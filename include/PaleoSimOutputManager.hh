@@ -165,6 +165,8 @@ private:
     static bool IsElasticInteraction(const InteractionRecord& interaction);
     void IdentifyTrackSplits();
     void BuildDamageSegments();
+    bool IsIndependentIon(int particleIndex) const;
+    void SelectRecoilParticles();
     void PrintStagedEvent() const;  
 
     //Run-level ntuples
@@ -324,6 +326,8 @@ private:
         bool potentialVacancy = false;
     };
     std::vector<DamageSegment> fDamageSegments;
+    std::vector<int> fRecoilParticleIndices;
+    std::vector<int> fParticleToRecoilIndex;
 };
 
 #endif
