@@ -163,6 +163,7 @@ private:
     void AssignDamageOwnership();
     static bool IsElasticInteraction(const InteractionRecord& interaction);
     void IdentifyTrackSplits();
+    void BuildDamageSegments();
     void PrintStagedEvent() const;  
 
     //Run-level ntuples

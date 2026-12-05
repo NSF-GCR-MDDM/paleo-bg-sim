@@ -503,6 +503,32 @@ void PaleoSimOutputManager::IdentifyTrackSplits() {
   }
 }
 
+void PaleoSimOutputManager::BuildDamageSegments() {
+  for (int i = 0; i < static_cast<int>(fStagedInteractions.size()); i++) {
+    const auto& interaction = GetInteraction(i);
+    if (interaction.survivingTargetIndex < 0) continue;
+
+    const auto& projectile = GetParticle(interaction.projectileIndex);
+    const auto& target = GetParticle(interaction.survivingTargetIndex);
+
+    if (!target.isLatticeRecoil) continue;
+
+    //Ordinary lattice cascade descendants are handled internally by TRIM
+    if (projectile.isLatticeRecoil && !interaction.requiresSplit) continue;
+
+    DamageSegment segment;
+    segment.particleIndex = interaction.survivingTargetIndex;
+    segment.startInteractionIndex = i;
+    segment.startEnergy = target.initialEnergy;
+    segment.position = target.initialPosition;
+    segment.direction = target.initialDirection;
+    segment.time = target.initialTime;
+    segment.potentialVacancy = interaction.potentialVacancy;
+
+    fDamageSegments.push_back(segment);
+  }
+}
+
 //Temporary diagnostic output for staged event records
 void PaleoSimOutputManager::PrintStagedEvent() const {
   if (fStagedInteractions.empty()) return;
@@ -553,6 +579,7 @@ void PaleoSimOutputManager::FillRecoilTreeEvent() {
 
   AssignDamageOwnership();
   IdentifyTrackSplits();
+  BuildDamageSegments();
   //PrintStagedEvent(); //Temporary diagnostic
 
   //Keep every host recoil (getTrack 1) and every entry it descends from
