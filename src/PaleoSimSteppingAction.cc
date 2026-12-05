@@ -229,11 +229,22 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                 }
             }
 
-            //This track's info, created if it doesn't have any yet
             auto* trackInfo = dynamic_cast<PaleoSimTrackInformation*>(track->GetUserInformation());
             if (!trackInfo) {
                 trackInfo = new PaleoSimTrackInformation();
                 const_cast<G4Track*>(track)->SetUserInformation(trackInfo);
+            }
+            //Stage particles entering or originating in the recoil volume
+            if (trackInfo->particleIndex < 0) {
+                PaleoSimOutputManager::ParticleRecord entry;
+                entry.pdg = particleDef->GetPDGEncoding();
+                entry.volumeNumber = vol->volumeNumber;
+                entry.initialEnergy = preStepPoint->GetKineticEnergy();
+                entry.initialPosition = preStepPoint->GetPosition();
+                entry.initialDirection = preStepPoint->GetMomentumDirection();
+                entry.initialTime = preStepPoint->GetGlobalTime();
+
+                trackInfo->particleIndex = fOutputManager.PushParticle(entry);
             }
 
             //Primaries and particles entering the volume get a bookkeeping entry
@@ -257,7 +268,7 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
             if (secondaries) {
                 G4int parentPdg = particleDef->GetPDGEncoding();
                 G4bool parentIsHost = trackInfo->isHost;
-                
+
                 for (const auto& sec : *secondaries) {
                     G4int pdgCode = sec->GetParticleDefinition()->GetPDGEncoding();
 
@@ -266,7 +277,19 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                     G4int subtype = proc ? proc->GetProcessSubType() : -1;
                     G4int Z = std::lround(sec->GetParticleDefinition()->GetPDGCharge()/eplus);
                     G4int A = sec->GetParticleDefinition()->GetBaryonNumber();
+                    
                     auto* secInfo = new PaleoSimTrackInformation();
+                    //Stage every secondary to preserve complete ancestry
+                    PaleoSimOutputManager::ParticleRecord entry;
+                    entry.pdg = pdgCode;
+                    entry.parentIndex = trackInfo->particleIndex;
+                    entry.volumeNumber = vol->volumeNumber;
+                    entry.initialEnergy = sec->GetKineticEnergy();
+                    entry.initialPosition = sec->GetPosition();
+                    entry.initialDirection = sec->GetMomentumDirection();
+                    entry.initialTime = sec->GetGlobalTime();
+                    secInfo->particleIndex = fOutputManager.PushParticle(entry);
+
                     secInfo->isHost = fHostIsotopes.count({Z, A}) > 0;
                     const_cast<G4Track*>(sec)->SetUserInformation(secInfo);
                     G4bool secondaryIsElastic = (type == fElectromagnetic && subtype == fCoulombScattering) || (type == fHadronic && subtype == fHadronElastic);
