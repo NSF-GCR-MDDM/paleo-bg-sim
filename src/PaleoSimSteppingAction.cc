@@ -441,6 +441,9 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                 G4bool hasTarget = interaction.targetZ > 0 &&
                                    interaction.targetA >= interaction.targetZ;
 
+                //One potential vacancy per participating lattice target
+                interaction.potentialVacancy = hasTarget;
+
                 G4bool projectileContinues =
                     interaction.survivingProjectileIndex == interaction.projectileIndex;
 
@@ -484,6 +487,18 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                                 projectileMatches.front();
                         }
                     }
+                }
+
+                //Reconstruct incoming energy for two-body elastic scattering
+                if (isElastic && projectileContinues &&
+                    interaction.survivingTargetIndex >= 0 &&
+                    interaction.secondaryIndices.size() == 1 &&
+                    interaction.outgoingProjectileEnergy >= 0.) {
+
+                    interaction.incomingEnergy =
+                        interaction.outgoingProjectileEnergy +
+                        fOutputManager.GetParticle(
+                            interaction.survivingTargetIndex).initialEnergy;
                 }
 
                 //A surviving target is a displaced lattice nucleus
