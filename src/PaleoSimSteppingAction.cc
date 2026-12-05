@@ -453,79 +453,75 @@ void PaleoSimSteppingAction::ClassifyInteraction(
     PaleoSimOutputManager::InteractionRecord& interaction,
     G4bool projectileIsLatticeRecoil) {
 
-    //Identify surviving nuclei in each recorded interaction
-    for (const auto& item : interactionIndices) {
-        auto& interaction = fOutputManager.GetInteraction(item.second);
 
-        G4bool isCoulomb = (interaction.processType == fElectromagnetic && interaction.processSubType == fCoulombScattering);
+    G4bool isCoulomb = (interaction.processType == fElectromagnetic && interaction.processSubType == fCoulombScattering);
 
-        G4bool isHadronic = interaction.processType == fHadronic;
-        G4bool isDecay = interaction.processType == fDecay;
+    G4bool isHadronic = interaction.processType == fHadronic;
+    G4bool isDecay = interaction.processType == fDecay;
 
-        G4bool isElastic = isCoulomb || (isHadronic && interaction.processSubType == fHadronElastic);
+    G4bool isElastic = isCoulomb || (isHadronic && interaction.processSubType == fHadronElastic);
 
-        if (!isHadronic && !isCoulomb && !isDecay) return;
+    if (!isHadronic && !isCoulomb && !isDecay) return;
 
-        auto projectileZA = GetNuclearZA(fOutputManager.GetParticle(interaction.projectileIndex).pdg);
+    auto projectileZA = GetNuclearZA(fOutputManager.GetParticle(interaction.projectileIndex).pdg);
 
-        std::pair<G4int, G4int> targetZA = {interaction.targetZ, interaction.targetA};
+    std::pair<G4int, G4int> targetZA = {interaction.targetZ, interaction.targetA};
 
-        G4bool hasTarget = (interaction.targetZ > 0 && interaction.targetA >= interaction.targetZ);
+    G4bool hasTarget = (interaction.targetZ > 0 && interaction.targetA >= interaction.targetZ);
 
-        //One potential vacancy per participating lattice target
-        interaction.potentialVacancy = hasTarget;
+    //One potential vacancy per participating lattice target
+    interaction.potentialVacancy = hasTarget;
 
-        G4bool projectileContinues = interaction.survivingProjectileIndex == interaction.projectileIndex;
+    G4bool projectileContinues = interaction.survivingProjectileIndex == interaction.projectileIndex;
 
-        std::vector<int> projectileMatches;
-        std::vector<int> targetMatches;
+    std::vector<int> projectileMatches;
+    std::vector<int> targetMatches;
 
-        //Identify candidate surviving nuclei
-        for (int index : interaction.secondaryIndices) {
-            auto secondaryZA = GetNuclearZA(fOutputManager.GetParticle(index).pdg);
+    //Identify candidate surviving nuclei
+    for (int index : interaction.secondaryIndices) {
+        auto secondaryZA = GetNuclearZA(fOutputManager.GetParticle(index).pdg);
 
-            if (!projectileContinues && projectileZA.second > 0 && secondaryZA == projectileZA) {
-                projectileMatches.push_back(index);
+        if (!projectileContinues && projectileZA.second > 0 && secondaryZA == projectileZA) {
+            projectileMatches.push_back(index);
+        }
+
+        if (hasTarget && secondaryZA == targetZA) {
+            targetMatches.push_back(index);
+        }
+    }
+
+    //Ordinary elastic scattering with one explicit target recoil
+    if (isElastic && interaction.secondaryIndices.size() == 1 && targetMatches.size() == 1) {
+        interaction.survivingTargetIndex = targetMatches.front();
+    }
+    else {
+        //Projectile and target identities cannot be distinguished
+        //if they have identical Z,A and neither is independently identified
+        G4bool ambiguousIdentity = hasTarget && !projectileContinues && projectileZA == targetZA;
+
+        if (!ambiguousIdentity) {
+            if (targetMatches.size() == 1) {
+                interaction.survivingTargetIndex = targetMatches.front();
             }
 
-            if (hasTarget && secondaryZA == targetZA) {
-                targetMatches.push_back(index);
+            if (!isCoulomb && (isDecay || hasTarget) && projectileMatches.size() == 1) {
+                interaction.survivingProjectileIndex = projectileMatches.front();
             }
         }
+    }
 
-        //Ordinary elastic scattering with one explicit target recoil
-        if (isElastic && interaction.secondaryIndices.size() == 1 && targetMatches.size() == 1) {
-            interaction.survivingTargetIndex = targetMatches.front();
-        }
-        else {
-            //Projectile and target identities cannot be distinguished
-            //if they have identical Z,A and neither is independently identified
-            G4bool ambiguousIdentity = hasTarget && !projectileContinues && projectileZA == targetZA;
+    //Reconstruct incoming energy for two-body elastic scattering
+    if (isElastic && projectileContinues && interaction.survivingTargetIndex >= 0 && interaction.secondaryIndices.size() == 1 && interaction.outgoingProjectileEnergy >= 0.) {
+        interaction.incomingEnergy = interaction.outgoingProjectileEnergy + fOutputManager.GetParticle(interaction.survivingTargetIndex).initialEnergy;
+    }
 
-            if (!ambiguousIdentity) {
-                if (targetMatches.size() == 1) {
-                    interaction.survivingTargetIndex = targetMatches.front();
-                }
+    //A surviving target is a displaced lattice nucleus
+    if (interaction.survivingTargetIndex >= 0) {
+        fOutputManager.GetParticle(interaction.survivingTargetIndex).isLatticeRecoil = true;
+    }
 
-                if (!isCoulomb && (isDecay || hasTarget) && projectileMatches.size() == 1) {
-                    interaction.survivingProjectileIndex = projectileMatches.front();
-                }
-            }
-        }
-
-        //Reconstruct incoming energy for two-body elastic scattering
-        if (isElastic && projectileContinues && interaction.survivingTargetIndex >= 0 && interaction.secondaryIndices.size() == 1 && interaction.outgoingProjectileEnergy >= 0.) {
-            interaction.incomingEnergy = interaction.outgoingProjectileEnergy + fOutputManager.GetParticle(interaction.survivingTargetIndex).initialEnergy;
-        }
-
-        //A surviving target is a displaced lattice nucleus
-        if (interaction.survivingTargetIndex >= 0) {
-            fOutputManager.GetParticle(interaction.survivingTargetIndex).isLatticeRecoil = true;
-        }
-
-        //A surviving projectile inherits its previous classification
-        if (interaction.survivingProjectileIndex >= 0) {
-            fOutputManager.GetParticle(interaction.survivingProjectileIndex).isLatticeRecoil = projectileIsLatticeRecoil;
-        }
+    //A surviving projectile inherits its previous classification
+    if (interaction.survivingProjectileIndex >= 0) {
+        fOutputManager.GetParticle(interaction.survivingProjectileIndex).isLatticeRecoil = projectileIsLatticeRecoil;
     }
 }
