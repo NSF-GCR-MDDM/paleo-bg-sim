@@ -542,12 +542,25 @@ void PaleoSimOutputManager::BuildDamageSegments() {
       }
     }
 
-    //Start a segment for an explicitly retained lattice target
-    if (interaction.survivingTargetIndex < 0) continue;
+    //Ordinary lattice cascade descendants are handled internally by TRIM
+    if (projectile.isLatticeRecoil && !interaction.requiresSplit) continue;
 
+    //Record standalone vacancies
+    if (interaction.survivingTargetIndex < 0) {
+      if (interaction.potentialVacancy) {
+        DamageSegment vacancy;
+        vacancy.startInteractionIndex = i;
+        vacancy.position = interaction.position;
+        vacancy.time = interaction.time;
+        vacancy.potentialVacancy = true;
+        fDamageSegments.push_back(vacancy);
+      }
+      continue;
+    }
+
+    //Start a segment for an explicitly retained lattice target
     const auto& target = GetParticle(interaction.survivingTargetIndex);
     if (!target.isLatticeRecoil) continue;
-    if (projectile.isLatticeRecoil && !interaction.requiresSplit) continue;
 
     DamageSegment segment;
     segment.particleIndex = interaction.survivingTargetIndex;
