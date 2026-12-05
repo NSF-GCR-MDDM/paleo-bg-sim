@@ -507,7 +507,7 @@ void PaleoSimOutputManager::BuildDamageSegments() {
   std::vector<int> activeSegments(fStagedParticles.size(), -1);
 
   for (int i = 0; i < static_cast<int>(fStagedInteractions.size()); i++) {
-    const auto& interaction = GetInteraction(i);
+    auto& interaction = GetInteraction(i);
     const auto& projectile = GetParticle(interaction.projectileIndex);
 
     //Terminate the active segment at a preserved interaction
@@ -521,6 +521,7 @@ void PaleoSimOutputManager::BuildDamageSegments() {
       auto& segment = fDamageSegments.at(segmentIndex);
       segment.endEnergy = interaction.incomingEnergy;
       segment.endInteractionIndex = i;
+      interaction.endingDamageSegmentIndex = segmentIndex;
       activeSegments[interaction.projectileIndex] = -1;
 
       //Start a continuation segment if the projectile survives
