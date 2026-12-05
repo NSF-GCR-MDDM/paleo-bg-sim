@@ -11,6 +11,9 @@
 #include "PaleoSimTrackInformation.hh"
 #include "G4HadronicProcessType.hh"
 #include "G4EmProcessSubType.hh"
+#include "G4Material.hh"
+#include "G4PhysicalConstants.hh"
+#include <cmath>
 
 PaleoSimSteppingAction::PaleoSimSteppingAction(PaleoSimMessenger& messenger, 
                                                PaleoSimOutputManager& manager)
@@ -207,26 +210,9 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
     /////////////////
     // RECOIL TREE //
     /////////////////
-    //Records the recoils we plug external track sampler (TRIM) tracks into, plus bookkeeping entries for where they came from.
-    //Definitions:
-    //  Light:     |PDG| < 1000030000 (Z <= 2, plus non-nuclear particles: n, gammas, electrons, muons, pions...)
-    //  Heavy:     everything else (Z >= 3)
-    //  Elastic:   EM Coulomb scattering (processType 2, processSubType 1) or hadronic elastic (processType 4, processSubType 111)
-    //  Inelastic: anything that isn't elastic, including reactions, captures, and decays
-    //Rules, applied in recoil volumes:
-    //  1. Bookkeeping entries (getTrack=0): light particles, primaries, and particles entering a recoil volume.
-    //     Geant4 transports them. At the end of the event, ones with no written children are dropped.
-    //  2. A heavy knocked out elastically by a bookkeeping track is recorded (getTrack=1, groupByParent=1).
-    //  3. A heavy created inelastically is recorded (getTrack=1, groupByParent=0), whatever its parent.
-    //  4. Anything knocked out elastically by a getTrack track is part of that track's external cascade
-    //     (inTrackCascade). Neither it nor any of its secondaries is recorded.
-    //  5. Every entry records its end state: where it stops, undergoes an inelastic process, or leaves the recoil
-    //     volume (endEnergy, end position, leftCrystal). The external track is cut off at endEnergy.
-    //NOTE: energy is the kinetic energy at creation, NOT the energy deposited. The external track sampler handles
-    //ranging out.
     if (fMessenger.GetRecoilTreeStatus()) {
 
-        //Check whether the pre-step volume is in one of the recoil volumes we're tracking
+        //Only steps that start in a recoil volume
         G4String preStepVolumeName = preStepVolume->GetName();
         const auto& recoilVolumes = fMessenger.GetRecoilTreeVolumes();
         if (std::find(recoilVolumes.begin(), recoilVolumes.end(), preStepVolumeName) != recoilVolumes.end()) {
@@ -234,141 +220,73 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
             fOutputManager.PushRecoilEventID(eventID);
             PaleoSimVolumeDefinition* vol = fMessenger.GetVolumeByName(preStepVolumeName);
 
-            //Get this track's info, creating it if the track doesn't have any yet
+            //Host atoms (Z, A), filled once from the recoil volume's material
+            if (fHostIsotopes.empty()) {
+                for (const auto* element : *preStepPoint->GetMaterial()->GetElementVector()) {
+                    for (const auto* isotope : *element->GetIsotopeVector()) {
+                        fHostIsotopes.insert({isotope->GetZ(), isotope->GetN()});
+                    }
+                }
+            }
+
+            //This track's info, created if it doesn't have any yet
             auto* trackInfo = dynamic_cast<PaleoSimTrackInformation*>(track->GetUserInformation());
             if (!trackInfo) {
                 trackInfo = new PaleoSimTrackInformation();
                 const_cast<G4Track*>(track)->SetUserInformation(trackInfo);
             }
 
-            ///////////////////////////////////////////////////////////////////////
-            //Rule 1: bookkeeping entry for primaries and particles entering here//
-            ///////////////////////////////////////////////////////////////////////
-            G4bool isPrimary = false;
-            if (track->GetParentID() == 0) {
-                isPrimary = true;
-            }
-            G4bool isEntering = false; 
-            if (preStepPoint->GetStepStatus() == fGeomBoundary) {
-                isEntering = true;
-            }
-            //Unset index, not part of the cascade, and either a primary particle or a particle entering the volume
-            if (trackInfo->recoilIndex < 0 && !trackInfo->inTrackCascade && (isPrimary || isEntering)) {
+            //Primaries and particles entering the volume get a bookkeeping entry
+            G4bool isPrimary = (track->GetParentID() == 0);
+            G4bool isEntering = (preStepPoint->GetStepStatus() == fGeomBoundary);
+            if (trackInfo->recoilIndex < 0 && (isPrimary || isEntering)) {
                 const G4VProcess* creatorProc = track->GetCreatorProcess();
-                G4int creatorType = -1;
-                G4int creatorSubType = -1;
-                if (creatorProc) {
-                    creatorType = creatorProc->GetProcessType();
-                    creatorSubType = creatorProc->GetProcessSubType();
-                }
-                //Parent PDG is unknown here (0): the parent is either nothing (primary) or outside the recoil volume
+                G4int creatorType = creatorProc ? creatorProc->GetProcessType() : -1;
+                G4int creatorSubType = creatorProc ? creatorProc->GetProcessSubType() : -1;
                 trackInfo->recoilIndex = fOutputManager.PushRecoil(particleDef->GetPDGEncoding(), 0,
-                                                                   preStepPoint->GetKineticEnergy(),
-                                                                   preStepPoint->GetPosition(),
-                                                                   preStepPoint->GetMomentumDirection(),
-                                                                   preStepPoint->GetGlobalTime(),
-                                                                   creatorType, creatorSubType, vol->volumeNumber,
-                                                                   0, 0, -1); //getTrack, groupByParent, parentRecoilIndex
+                                                    preStepPoint->GetKineticEnergy(),
+                                                    preStepPoint->GetPosition(),
+                                                    preStepPoint->GetMomentumDirection(),
+                                                    preStepPoint->GetGlobalTime(),
+                                                    creatorType, creatorSubType, vol->volumeNumber,
+                                                    0, -1); //getTrack, parentRecoilIndex
             }
 
-            /////////////////////////////////////////////
-            //Rules 1-4: sort this step's secondaries//
-            /////////////////////////////////////////////
+            //Step through secondaries
             auto secondaries = step->GetSecondaryInCurrentStep();
             if (secondaries) {
                 G4int parentPdg = particleDef->GetPDGEncoding();
-
+                G4bool parentIsHost = trackInfo->isHost;
+                
                 for (const auto& sec : *secondaries) {
                     G4int pdgCode = sec->GetParticleDefinition()->GetPDGEncoding();
 
                     const G4VProcess* proc = sec->GetCreatorProcess();
-                    G4int type = -1;
-                    G4int subtype = -1;
-                    if (proc) {
-                        type = proc->GetProcessType();
-                        subtype = proc->GetProcessSubType();
-                    }
-
-                    //Check if this is a light secondary
-                    G4bool isLight = (std::abs(pdgCode) < 1000030000);
-                    //Check if it was created in an elastic scattering process
-                    G4bool isElastic = (type == fElectromagnetic && subtype == fCoulombScattering) || (type == fHadronic && subtype == fHadronElastic);
-
-                    //Every secondary gets track info, so its own steps know how to treat it
+                    G4int type = proc ? proc->GetProcessType() : -1;
+                    G4int subtype = proc ? proc->GetProcessSubType() : -1;
+                    G4int Z = std::lround(sec->GetParticleDefinition()->GetPDGCharge()/eplus);
+                    G4int A = sec->GetParticleDefinition()->GetBaryonNumber();
                     auto* secInfo = new PaleoSimTrackInformation();
+                    secInfo->isHost = fHostIsotopes.count({Z, A}) > 0;
                     const_cast<G4Track*>(sec)->SetUserInformation(secInfo);
+                    G4bool secondaryIsElastic = (type == fElectromagnetic && subtype == fCoulombScattering) || (type == fHadronic && subtype == fHadronElastic);
 
-                    //Rule 4: anything produced by a cascade member is part of the same cascade
-                    //This is an approximation, a potential TODO is more complicated logic but it should be fine
-                    if (trackInfo->inTrackCascade) {
-                        secInfo->inTrackCascade = true;
-                        continue;
+                    if (trackInfo->isHost && secInfo->isHost && secondaryIsElastic) {
+                        continue; //TODO: this double counts
                     }
 
-                    //Rule 4: anything a getTrack track knocks out elastically is part of its cascade
-                    if (trackInfo->getTrack && isElastic) {
-                        secInfo->inTrackCascade = true;
-                        continue;
-                    }
-
-                    //Rule 1: light secondaries get a bookkeeping entry. Geant4 transports them
-                    if (isLight) {
+                    if (secInfo->isHost) {
                         secInfo->recoilIndex = fOutputManager.PushRecoil(pdgCode, parentPdg, sec->GetKineticEnergy(),
-                                                                         sec->GetPosition(), sec->GetMomentumDirection(),
-                                                                         sec->GetGlobalTime(), type, subtype,
-                                                                         vol->volumeNumber, 0, 0, trackInfo->recoilIndex); //getTrack, groupByParent, parentRecoilIndex)
-                        secInfo->getTrack = false;
+                                                    sec->GetPosition(), sec->GetMomentumDirection(),
+                                                    sec->GetGlobalTime(), type, subtype,
+                                                    vol->volumeNumber, 1, trackInfo->recoilIndex); //getTrack, parentRecoilIndex
                         continue;
                     }
 
-                    //Rule 2: heavy knocked out elastically by a bookkeeping track
-                    if (isElastic) {
-                        secInfo->recoilIndex = fOutputManager.PushRecoil(pdgCode, parentPdg, sec->GetKineticEnergy(),
-                                                                         sec->GetPosition(), sec->GetMomentumDirection(),
-                                                                         sec->GetGlobalTime(), type, subtype,
-                                                                         vol->volumeNumber, 1, 1, trackInfo->recoilIndex); //getTrack, groupByParent, parentRecoilIndex)
-                        secInfo->getTrack = true;
-                        continue;
-                    }
-
-                    //Rule 3: heavy created inelastically, whatever its parent
                     secInfo->recoilIndex = fOutputManager.PushRecoil(pdgCode, parentPdg, sec->GetKineticEnergy(),
-                                                                     sec->GetPosition(), sec->GetMomentumDirection(),
-                                                                     sec->GetGlobalTime(), type, subtype,
-                                                                     vol->volumeNumber, 1, 0, trackInfo->recoilIndex); //getTrack, groupByParent, parentRecoilIndex)
-                    secInfo->getTrack = true;
-                }
-            }
-
-            //////////////////////////////////////////////////////////////////////////////////
-            //Rule 5: end state - where it stops, undergoes an inelastic process, or leaves//
-            //////////////////////////////////////////////////////////////////////////////////
-            //Skip tracks that already left: their end state stays at their first exit
-            if (trackInfo->recoilIndex >= 0 && !trackInfo->leftCrystal) {
-                //Leaving the recoil volume, including leaving the world (post-step volume is null)
-                G4bool leftVolume = !postStepVolume ||
-                    std::find(recoilVolumes.begin(), recoilVolumes.end(), postStepVolume->GetName()) == recoilVolumes.end();
-
-                if (leftVolume) {
-                    fOutputManager.SetRecoilEnd(trackInfo->recoilIndex, postStepPoint->GetKineticEnergy(),
-                                                postStepPoint->GetPosition(), 1);
-                    trackInfo->leftCrystal = true;
-                }
-                else if (track->GetTrackStatus() != fAlive) {
-                    //The track stopped, or was killed by the process that ended this step. If that process was inelastic
-                    //(hadronic but not elastic, or a decay), its energy then is the pre-step energy, since the post-step
-                    //energy is already 0. If it just stopped, its end energy is 0
-                    G4double endEnergy = 0.;
-                    const G4VProcess* endProc = postStepPoint->GetProcessDefinedStep();
-                    if (endProc) {
-                        G4bool hadronicInelastic = (endProc->GetProcessType() == fHadronic &&
-                                                    endProc->GetProcessSubType() != fHadronElastic);
-                        G4bool decay = (endProc->GetProcessType() == fDecay);
-                        if (hadronicInelastic || decay) {
-                            endEnergy = preStepPoint->GetKineticEnergy();
-                        }
-                    }
-                    fOutputManager.SetRecoilEnd(trackInfo->recoilIndex, endEnergy, postStepPoint->GetPosition(), 0);
+                                                    sec->GetPosition(), sec->GetMomentumDirection(),
+                                                    sec->GetGlobalTime(), type, subtype,
+                                                    vol->volumeNumber, 0, trackInfo->recoilIndex); //getTrack, parentRecoilIndex
                 }
             }
         }
