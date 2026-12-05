@@ -449,10 +449,7 @@ std::pair<G4int, G4int> PaleoSimSteppingAction::GetNuclearZA(G4int pdg) {
 }
 
 
-void PaleoSimSteppingAction::ClassifyInteraction(
-    PaleoSimOutputManager::InteractionRecord& interaction,
-    G4bool projectileIsLatticeRecoil) {
-
+void PaleoSimSteppingAction::ClassifyInteraction(PaleoSimOutputManager::InteractionRecord& interaction,G4bool projectileIsLatticeRecoil) {
 
     G4bool isCoulomb = (interaction.processType == fElectromagnetic && interaction.processSubType == fCoulombScattering);
 

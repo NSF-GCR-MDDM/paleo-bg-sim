@@ -420,12 +420,50 @@ int PaleoSimOutputManager::PushInteraction(const InteractionRecord& entry) {
   return static_cast<int>(fStagedInteractions.size()) - 1;
 }
 
+//Identify protons and ordinary positively charged nuclei
+bool PaleoSimOutputManager::IsIon(int pdg) {
+  return pdg == 2212 || (pdg >= 1000000000 && pdg < 1010000000 && (pdg / 10000) % 1000 > 0);
+}
+
+
+//Assign physical particle identities and damage ownership
+void PaleoSimOutputManager::AssignDamageOwnership() {
+  for (int i = 0; i < static_cast<int>(fStagedParticles.size()); i++) {
+    auto& particle = fStagedParticles[i];
+
+    //Default: a new physical particle
+    particle.physicalIndex = i;
+    particle.damageOwnerIndex = IsIon(particle.pdg) ? i : -1;
+
+    //Particles entering or originating in the crystal
+    if (particle.creationInteractionIndex < 0) continue;
+
+    const auto& interaction = GetInteraction(particle.creationInteractionIndex);
+    const auto& projectile = GetParticle(interaction.projectileIndex);
+
+    //Continuation of an existing physical nucleus
+    if (interaction.survivingProjectileIndex == i) {
+      particle.physicalIndex = projectile.physicalIndex;
+      particle.damageOwnerIndex = projectile.damageOwnerIndex;
+    }
+
+    //Displaced lattice nucleus inherits the parent ion's damage group
+    else if (interaction.survivingTargetIndex == i && particle.isLatticeRecoil) {
+      if (projectile.damageOwnerIndex >= 0) {
+        particle.damageOwnerIndex = projectile.damageOwnerIndex;
+      }
+    }
+  }
+}
+
 // Fill recoil tree
 void PaleoSimOutputManager::FillRecoilTreeEvent() {
   //If the recoil tree isn't booked, nothing to fill
   if (fRecoilID < 0) {
     return;
   }
+  
+  AssignDamageOwnership();
 
   //Keep every host recoil (getTrack 1) and every entry it descends from
   int nStaged = static_cast<int>(fStagedRecoils.size());

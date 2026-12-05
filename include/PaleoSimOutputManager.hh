@@ -100,7 +100,10 @@ public:
         G4ThreeVector initialDirection;
         double initialTime = 0.;
 
-        bool isLatticeRecoil = false;
+        bool isLatticeRecoil = false;        
+        //Assigned during end-of-event processing
+        int physicalIndex = -1;
+        int damageOwnerIndex = -1;
     };
     //Interaction records staged during the event
     struct InteractionRecord {
@@ -139,7 +142,7 @@ public:
 
     const ParticleRecord& GetParticle(int index) const { return fStagedParticles.at(index); }
     const InteractionRecord& GetInteraction(int index) const { return fStagedInteractions.at(index); }
-    
+
     //Writing output
     void WriteVRMLGeometry(const G4String& vrmlFilename);
 
@@ -151,7 +154,11 @@ private:
     void BookMIN();
     void BookNeutronTally();
     void BookSecondaryCapture();
-    void BookRecoil();
+    void BookRecoil();    
+    
+    //End-of-event particle classification
+    static bool IsIon(int pdg);
+    void AssignDamageOwnership();
 
     //Run-level ntuples
     void FillRunLevelNtuples();
