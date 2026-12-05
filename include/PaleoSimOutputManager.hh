@@ -84,15 +84,62 @@ public:
     void FillRecoilTreeEvent();
     void ClearRecoilTreeEvent();
     void PushRecoilEventID(int val) { fRecoilEventID = val; };
-    //Add one recoil entry. End state starts as: endEnergy 0, end position = creation position, leftCrystal 0.
-    //Returns the entry's index among this event's staged recoils, for parentRecoilIndex and SetRecoilEnd.
-    //Indices are renumbered when the kept entries are written at the end of the event
+    //Add one recoil entry
     int PushRecoil(int pdg, int parentPdg, double energy, const G4ThreeVector& position,
                    const G4ThreeVector& direction, double time, int processType, int processSubType,
-                   int volumeNumber, int getTrack, int groupByParent, int parentRecoilIndex);
-    //Overwrite the end state of an existing recoil (where it stops, undergoes an inelastic process, or leaves the crystal)
-    void SetRecoilEnd(int idx, double energy, const G4ThreeVector& position, int leftCrystal);
+                   int volumeNumber, int getTrack, int parentRecoilIndex);
+    //Particle records staged during the event
+    struct ParticleRecord {
+        int pdg = 0;
+        int parentIndex = -1;
+        int creationInteractionIndex = -1;
+        int volumeNumber = -1;
 
+        double initialEnergy = 0.;
+        G4ThreeVector initialPosition;
+        G4ThreeVector initialDirection;
+        double initialTime = 0.;
+
+        bool isLatticeRecoil = false;
+    };
+    //Interaction records staged during the event
+    struct InteractionRecord {
+        int projectileIndex = -1;
+        int volumeNumber = -1;
+
+        int processType = -1;
+        int processSubType = -1;
+
+        G4ThreeVector position;
+        double time = 0.;
+
+        double preStepEnergy = 0.;
+        double incomingEnergy = 0.;
+        G4ThreeVector incomingDirection;
+
+        double outgoingProjectileEnergy = -1.;
+        G4ThreeVector outgoingProjectileDirection;
+
+        int targetZ = -1;
+        int targetA = -1;
+
+        std::vector<int> secondaryIndices;
+
+        int survivingProjectileIndex = -1;
+        int survivingTargetIndex = -1;
+
+        bool potentialVacancy = false;
+    };
+    //Stage particle and interaction records
+    int PushParticle(const ParticleRecord& entry);
+    int PushInteraction(const InteractionRecord& entry);
+    //Access staged records
+    ParticleRecord& GetParticle(int index) { return fStagedParticles.at(index); }
+    InteractionRecord& GetInteraction(int index) { return fStagedInteractions.at(index); }
+
+    const ParticleRecord& GetParticle(int index) const { return fStagedParticles.at(index); }
+    const InteractionRecord& GetInteraction(int index) const { return fStagedInteractions.at(index); }
+    
     //Writing output
     void WriteVRMLGeometry(const G4String& vrmlFilename);
 
@@ -226,11 +273,8 @@ private:
     std::vector<int> fRecoilEventProcessType;
     std::vector<int> fRecoilEventProcessSubType;
     std::vector<int> fRecoilVolumeNumbers;
-    std::vector<int> fRecoilEventGetTrack, fRecoilEventGroupByParent;
+    std::vector<int> fRecoilEventGetTrack;
     std::vector<int> fRecoilEventRecoilIndex, fRecoilEventParentRecoilIndex;
-    std::vector<double> fRecoilEventEndEnergy;
-    std::vector<double> fRecoilEventEndX, fRecoilEventEndY, fRecoilEventEndZ;
-    std::vector<int> fRecoilEventLeftCrystal;
     //One recoil entry, staged during the event. At the end of the event, FillRecoilTreeEvent copies the
     //kept entries into the column vectors above
     struct RecoilEntry {
@@ -244,13 +288,12 @@ private:
       int processSubType;
       int volumeNumber;
       int getTrack;
-      int groupByParent;
       int parentRecoilIndex;
-      double endEnergy;
-      G4ThreeVector endPosition;
-      int leftCrystal;
     };
-    std::vector<RecoilEntry> fStagedRecoils;
+    std::vector<RecoilEntry> fStagedRecoils;    
+    //Intermediate particle and interaction records
+    std::vector<ParticleRecord> fStagedParticles;
+    std::vector<InteractionRecord> fStagedInteractions;
 };
 
 #endif
