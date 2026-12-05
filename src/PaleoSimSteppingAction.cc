@@ -520,7 +520,7 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
 
 
 //Return (Z, A), ignoring nuclear excitation state
-static std::pair<G4int, G4int> GetNuclearZA(G4int pdg) {
+std::pair<G4int, G4int> PaleoSimSteppingAction::GetNuclearZA(G4int pdg) {
     if (pdg == 2212) return {1, 1}; //Proton
     if (pdg == 2112) return {0, 1}; //Neutron
 
