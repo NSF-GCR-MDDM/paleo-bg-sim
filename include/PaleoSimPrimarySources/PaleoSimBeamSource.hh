@@ -32,6 +32,7 @@ private:
   G4double monoEnergy_MeV = 1; //No hist passed in uses mono energy
 
   int beamSourcePDGCode = 2112;
+  G4ParticleDefinition* beamParticleDef = nullptr;
   G4double sourceRadius_mm = 10.;
 
   G4ThreeVector sourcePosition;

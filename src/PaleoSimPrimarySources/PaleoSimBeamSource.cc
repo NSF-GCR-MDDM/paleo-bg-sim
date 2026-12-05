@@ -1,5 +1,6 @@
 #include "G4Event.hh"
 #include "G4ParticleTable.hh"
+#include "G4IonTable.hh"
 #include "G4ParticleDefinition.hh"
 #include "G4PrimaryParticle.hh"
 #include "G4PrimaryVertex.hh"
@@ -28,12 +29,7 @@ void PaleoSimBeamSource::InitializeSource() {
   //Settings used in every mode
   //Check particle is valid and understood?
   beamSourcePDGCode = fMessenger.GetBeamSourcePDGCode();
-  G4ParticleDefinition* particleDef = G4ParticleTable::GetParticleTable()->FindParticle(beamSourcePDGCode);
-  if (!particleDef) {
-    G4String msg = "Unknown PDG code in Beam Generator: " + std::to_string(beamSourcePDGCode);
-    G4Exception("InitializeBeamSourceGenerator",
-                "BEAM001", FatalException, msg.c_str());
-  }
+  beamParticleDef = nullptr;
 
   directionType = fMessenger.GetBeamSourceDirectionType();
   spectrumType = fMessenger.GetBeamSourceType();
@@ -114,7 +110,24 @@ void PaleoSimBeamSource::GeneratePrimaries(G4Event* anEvent) {
   ReseedRootRNG();
 
   //Set particle type
-  G4ParticleDefinition* particleDef = G4ParticleTable::GetParticleTable()->FindParticle(beamSourcePDGCode);
+  if (!beamParticleDef) {
+    beamParticleDef = G4ParticleTable::GetParticleTable()->FindParticle(beamSourcePDGCode);
+
+    if (!beamParticleDef && beamSourcePDGCode >= 1000000000 && beamSourcePDGCode < 1010000000 && beamSourcePDGCode % 10 == 0) {
+      int Z = (beamSourcePDGCode / 10000) % 1000;
+      int A = (beamSourcePDGCode / 10) % 1000;
+      if (Z > 0 && A >= Z) {
+        beamParticleDef = G4IonTable::GetIonTable()->GetIon(Z, A, 0.);
+      }
+    }
+
+    if (!beamParticleDef) {
+      G4String msg = "Unknown PDG code in Beam Generator: " + std::to_string(beamSourcePDGCode);
+      G4Exception("GeneratePrimaries", "BEAM001", FatalException, msg.c_str());
+    }
+}
+
+G4ParticleDefinition* particleDef = beamParticleDef;
 
   //Sample random position on disk, set position
   G4ThreeVector pos = SamplePointOnDisk(sourceRadius_mm,sourcePosition,sourceAxis);
