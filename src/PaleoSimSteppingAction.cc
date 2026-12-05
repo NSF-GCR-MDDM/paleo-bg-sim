@@ -2,6 +2,7 @@
 #include "G4Event.hh"
 #include "G4Step.hh"
 #include "G4Track.hh"
+#include "G4TrackStatus.hh"
 #include "G4ParticleDefinition.hh"
 #include "G4UnitsTable.hh"
 #include "G4EventManager.hh"
@@ -207,10 +208,10 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
             }
         }
     }
-
-    /////////////////
-    // RECOIL TREE //
-    /////////////////
+    
+    /////////////////////////////////
+    // RECOIL AND DAMAGE RECORDING //
+    /////////////////////////////////
     if (fMessenger.GetRecoilTreeStatus()) {
 
         //Only steps that start in a recoil volume
@@ -335,6 +336,52 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                                                     sec->GetPosition(), sec->GetMomentumDirection(),
                                                     sec->GetGlobalTime(), type, subtype,
                                                     vol->volumeNumber, 0, trackInfo->recoilIndex); //getTrack, parentRecoilIndex
+                }
+            }
+
+            //Identify the process defining the end of the step
+            const G4VProcess* stepProc = postStepPoint->GetProcessDefinedStep();
+
+            if (stepProc) {
+                G4int stepType = stepProc->GetProcessType();
+                G4int stepSubType = stepProc->GetProcessSubType();
+
+                //Record nuclear reactions and decays even without secondaries
+                G4bool recordInteraction = (stepType == fHadronic && stepSubType != fHadronElastic) || (stepType == fDecay);
+
+                //Stage the interaction if it was not recorded in the secondary loop
+                if (recordInteraction && interactionIndices.count(stepProc) == 0) {
+                    PaleoSimOutputManager::InteractionRecord interaction;
+                    interaction.projectileIndex = trackInfo->particleIndex;
+                    interaction.volumeNumber = vol->volumeNumber;
+
+                    interaction.processType = stepType;
+                    interaction.processSubType = stepSubType;
+
+                    interaction.position = postStepPoint->GetPosition();
+                    interaction.time = postStepPoint->GetGlobalTime();
+
+                    interaction.preStepEnergy = preStepPoint->GetKineticEnergy();
+                    interaction.incomingEnergy = interaction.preStepEnergy;
+                    interaction.incomingDirection = preStepPoint->GetMomentumDirection();
+
+                    interactionIndices[stepProc] = fOutputManager.PushInteraction(interaction);
+                }
+
+                //Update the outgoing projectile state for the recorded interaction
+                if (interactionIndices.count(stepProc) > 0) {
+                    auto& interaction = fOutputManager.GetInteraction(interactionIndices.at(stepProc));
+
+                    interaction.position = postStepPoint->GetPosition();
+                    interaction.time = postStepPoint->GetGlobalTime();
+
+                    G4TrackStatus status = track->GetTrackStatus();
+
+                    if (status != fStopAndKill && status != fKillTrackAndSecondaries) {
+                        interaction.survivingProjectileIndex = trackInfo->particleIndex;
+                        interaction.outgoingProjectileEnergy = postStepPoint->GetKineticEnergy();
+                        interaction.outgoingProjectileDirection = postStepPoint->GetMomentumDirection();
+                    }
                 }
             }
         }
