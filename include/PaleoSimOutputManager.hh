@@ -85,10 +85,6 @@ public:
     void FillDamageTreeEvent();
     void ClearRecoilTreeEvent();
     void PushRecoilEventID(int val) { fRecoilEventID = val; };
-    //Add one recoil entry
-    int PushRecoil(int pdg, int parentPdg, double energy, const G4ThreeVector& position,
-                   const G4ThreeVector& direction, double time, int processType, int processSubType,
-                   int volumeNumber, int getTrack, int parentRecoilIndex);
     //Particle records staged during the event
     struct ParticleRecord {
         int pdg = 0;
@@ -299,22 +295,6 @@ private:
     std::vector<int> fRecoilEventIsBookkeeper;
     std::vector<int> fRecoilEventAttachmentSegmentIndex;
     std::vector<int> fRecoilEventRecoilIndex, fRecoilEventParentRecoilIndex;
-    //One recoil entry, staged during the event. At the end of the event, FillRecoilTreeEvent copies the
-    //kept entries into the column vectors above
-    struct RecoilEntry {
-      int pdg;
-      int parentPdg;
-      double energy;
-      G4ThreeVector position;
-      G4ThreeVector direction;
-      double time;
-      int processType;
-      int processSubType;
-      int volumeNumber;
-      int getTrack;
-      int parentRecoilIndex;
-    };
-    std::vector<RecoilEntry> fStagedRecoils;    
     //Intermediate particle and interaction records
     std::vector<ParticleRecord> fStagedParticles;
     std::vector<InteractionRecord> fStagedInteractions;

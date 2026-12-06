@@ -432,28 +432,6 @@ void PaleoSimOutputManager::FillSecondaryCaptureTreeEvent() {
   analysisManager->AddNtupleRow(fSecondaryCaptureID);
 }
 
-int PaleoSimOutputManager::PushRecoil(int pdg, int parentPdg, double energy, const G4ThreeVector& position,
-                                      const G4ThreeVector& direction, double time, int processType, int processSubType,
-                                      int volumeNumber, int getTrack, int parentRecoilIndex) {
-  RecoilEntry entry;
-  entry.pdg = pdg;
-  entry.parentPdg = parentPdg;
-  entry.energy = energy;
-  entry.position = position;
-  entry.direction = direction;
-  entry.time = time;
-  entry.processType = processType;
-  entry.processSubType = processSubType;
-  entry.volumeNumber = volumeNumber;
-  entry.getTrack = getTrack;
-  entry.parentRecoilIndex = parentRecoilIndex;
-
-  fStagedRecoils.push_back(entry);
-
-  //Index of this entry among the event's staged recoils
-  return static_cast<int>(fStagedRecoils.size()) - 1;
-}
-
 int PaleoSimOutputManager::PushParticle(const ParticleRecord& entry) {
   fStagedParticles.push_back(entry);
   return static_cast<int>(fStagedParticles.size()) - 1;
@@ -935,7 +913,6 @@ void PaleoSimOutputManager::ClearRecoilTreeEvent() {
   fRecoilEventAttachmentSegmentIndex.clear();
   fRecoilEventRecoilIndex.clear();
   fRecoilEventParentRecoilIndex.clear();
-  fStagedRecoils.clear();
   fStagedParticles.clear();
   fStagedInteractions.clear();
   fDamageSegments.clear();
