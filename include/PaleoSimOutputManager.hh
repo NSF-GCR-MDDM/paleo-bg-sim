@@ -168,8 +168,7 @@ private:
     void SelectRecoilParticles();
     int GetAttachmentSegmentIndex(int interactionIndex) const;
     void AssignSpatialAttachments();
-    void PrintStagedEvent() const;  
-
+    
     //Run-level ntuples
     void FillRunLevelNtuples();
 

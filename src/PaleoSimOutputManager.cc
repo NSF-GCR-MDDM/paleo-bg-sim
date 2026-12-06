@@ -669,47 +669,6 @@ void PaleoSimOutputManager::AssignSpatialAttachments() {
   }
 }
 
-//Temporary diagnostic output for staged event records
-void PaleoSimOutputManager::PrintStagedEvent() const {
-  if (fStagedInteractions.empty()) return;
-
-  G4cout << "\n========== History " << fRecoilEventID << " ==========" << G4endl;
-  G4cout << "Particles: " << fStagedParticles.size() << G4endl;
-  G4cout << "Interactions: " << fStagedInteractions.size() << G4endl;
-
-  G4cout << "\nPARTICLES" << G4endl;
-  G4cout << "Index Parent Creation PDG Energy(eV) Lattice PhysicalID Owner" << G4endl;
-
-  for (int i = 0; i < static_cast<int>(fStagedParticles.size()); i++) {
-    const auto& p = fStagedParticles[i];
-
-    G4cout << i << " " << p.parentIndex << " " << p.creationInteractionIndex << " ";
-    G4cout << p.pdg << " " << p.initialEnergy/eV << " " << p.isLatticeRecoil << " ";
-    G4cout << p.physicalIndex << " " << p.damageOwnerIndex << G4endl;
-  }
-
-  G4cout << "\nINTERACTIONS" << G4endl;
-  G4cout << "Index Projectile Type Subtype Z A PreE(eV) Ein(eV) Eout(eV) SurvProj SurvTarget Vacancy Split Secondaries" << G4endl;
-
-  for (int i = 0; i < static_cast<int>(fStagedInteractions.size()); i++) {
-    const auto& r = fStagedInteractions[i];
-
-    G4cout << i << " " << r.projectileIndex << " " << r.processType << " " << r.processSubType << " ";
-    G4cout << r.targetZ << " " << r.targetA << " ";
-    G4cout << r.preStepEnergy/eV << " " << r.incomingEnergy/eV << " " << r.outgoingProjectileEnergy/eV << " ";
-    G4cout << r.survivingProjectileIndex << " " << r.survivingTargetIndex << " ";
-    G4cout << r.potentialVacancy << " " << r.requiresSplit << " [";
-
-    for (int index : r.secondaryIndices) {
-      G4cout << index << " ";
-    }
-
-    G4cout << "]" << G4endl;
-  }
-
-  G4cout << "========================================\n" << G4endl;
-}
-
 // Fill recoil tree
 void PaleoSimOutputManager::FillRecoilTreeEvent() {
   if (fRecoilID < 0) return;
@@ -719,7 +678,6 @@ void PaleoSimOutputManager::FillRecoilTreeEvent() {
   BuildDamageSegments();
   SelectRecoilParticles();
   AssignSpatialAttachments();
-  //PrintStagedEvent();
 
   for (int index : fRecoilParticleIndices) {
     const auto& particle = GetParticle(index);
