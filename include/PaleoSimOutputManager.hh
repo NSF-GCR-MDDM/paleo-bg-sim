@@ -159,6 +159,7 @@ private:
     void BookNeutronTally();
     void BookSecondaryCapture();
     void BookRecoil();    
+    void BookDamage();
     
     //End-of-event particle classification
     static bool IsIon(int pdg);
@@ -186,6 +187,7 @@ private:
     G4int fNeutronTallyID = -1;
     G4int fSecondaryCaptureID = -1;
     G4int fRecoilID = -1;
+    G4int fDamageID = -1;
 
     //Header scalar column IDs
     G4int fHeaderNpsCol = -1;

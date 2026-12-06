@@ -51,6 +51,9 @@ void PaleoSimOutputManager::Book() {
   if (fMessenger.GetRecoilTreeStatus()) {
     BookRecoil();
   }
+  if (fMessenger.GetDamageTreeStatus()) {
+    BookDamage();
+  }
 }
 
 
@@ -274,6 +277,38 @@ void PaleoSimOutputManager::BookRecoil() {
   analysisManager->FinishNtuple(fRecoilID);
 }
 
+void PaleoSimOutputManager::BookDamage() {
+  auto* analysisManager = G4RootAnalysisManager::Instance();
+
+  fDamageID = analysisManager->CreateNtuple("damageTree", "Lattice damage segments");
+
+  analysisManager->CreateNtupleIColumn(fDamageID, "historyNum");
+  analysisManager->CreateNtupleIColumn(fDamageID, "damageIndex");
+  analysisManager->CreateNtupleIColumn(fDamageID, "recoilIndex");
+  analysisManager->CreateNtupleIColumn(fDamageID, "pdgCode");
+  analysisManager->CreateNtupleDColumn(fDamageID, "energy");
+  analysisManager->CreateNtupleDColumn(fDamageID, "endEnergy");
+  analysisManager->CreateNtupleDColumn(fDamageID, "x");
+  analysisManager->CreateNtupleDColumn(fDamageID, "y");
+  analysisManager->CreateNtupleDColumn(fDamageID, "z");
+  analysisManager->CreateNtupleDColumn(fDamageID, "u");
+  analysisManager->CreateNtupleDColumn(fDamageID, "v");
+  analysisManager->CreateNtupleDColumn(fDamageID, "w");
+  analysisManager->CreateNtupleDColumn(fDamageID, "time");
+  analysisManager->CreateNtupleIColumn(fDamageID, "volumeNumber");
+  analysisManager->CreateNtupleIColumn(fDamageID, "potentialVacancy");
+  analysisManager->CreateNtupleIColumn(fDamageID, "targetZ");
+  analysisManager->CreateNtupleIColumn(fDamageID, "targetA");
+  analysisManager->CreateNtupleIColumn(fDamageID, "attachmentSegmentIndex");
+  analysisManager->CreateNtupleIColumn(fDamageID, "isInterrupted");
+  analysisManager->CreateNtupleDColumn(fDamageID, "endX");
+  analysisManager->CreateNtupleDColumn(fDamageID, "endY");
+  analysisManager->CreateNtupleDColumn(fDamageID, "endZ");
+  analysisManager->CreateNtupleIColumn(fDamageID, "processType");
+  analysisManager->CreateNtupleIColumn(fDamageID, "processSubType");
+
+  analysisManager->FinishNtuple(fDamageID);
+}
 
 // Fill run-level ntuples
 void PaleoSimOutputManager::FillRunLevelNtuples() {
