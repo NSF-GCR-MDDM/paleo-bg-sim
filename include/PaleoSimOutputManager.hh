@@ -292,7 +292,9 @@ private:
     std::vector<int> fRecoilEventProcessType;
     std::vector<int> fRecoilEventProcessSubType;
     std::vector<int> fRecoilVolumeNumbers;
-    std::vector<int> fRecoilEventGetTrack;
+    std::vector<int> fRecoilEventIsLatticeRecoil;
+    std::vector<int> fRecoilEventIsBookkeeper;
+    std::vector<int> fRecoilEventAttachmentSegmentIndex;
     std::vector<int> fRecoilEventRecoilIndex, fRecoilEventParentRecoilIndex;
     //One recoil entry, staged during the event. At the end of the event, FillRecoilTreeEvent copies the
     //kept entries into the column vectors above

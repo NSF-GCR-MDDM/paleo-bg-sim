@@ -76,6 +76,9 @@ void PaleoSimOutputManager::BeginOfRun() {
   //For MT, worker 0 writes the single copy that will be merged into the output file.
   if (!fMergeNtuples || ((G4Threading::IsWorkerThread() && G4Threading::G4GetThreadId() == 0))) {
     FillRunLevelNtuples();
+
+    //manual testing here
+    
   }
 }
 
@@ -264,7 +267,9 @@ void PaleoSimOutputManager::BookRecoil() {
   analysisManager->CreateNtupleIColumn(fRecoilID, "processSubType", fRecoilEventProcessSubType);
   fRecoilNRecoilsCol = analysisManager->CreateNtupleIColumn(fRecoilID, "nRecoils");
   analysisManager->CreateNtupleIColumn(fRecoilID, "volumeNumbers", fRecoilVolumeNumbers);
-  analysisManager->CreateNtupleIColumn(fRecoilID, "getTrack", fRecoilEventGetTrack);
+  analysisManager->CreateNtupleIColumn(fRecoilID, "isLatticeRecoil", fRecoilEventIsLatticeRecoil);
+  analysisManager->CreateNtupleIColumn(fRecoilID, "isBookkeeper", fRecoilEventIsBookkeeper);
+  analysisManager->CreateNtupleIColumn(fRecoilID, "attachmentSegmentIndex", fRecoilEventAttachmentSegmentIndex);
 
   analysisManager->FinishNtuple(fRecoilID);
 }
@@ -694,73 +699,55 @@ void PaleoSimOutputManager::PrintStagedEvent() const {
 
 // Fill recoil tree
 void PaleoSimOutputManager::FillRecoilTreeEvent() {
-  //If the recoil tree isn't booked, nothing to fill
-  if (fRecoilID < 0) {
-    return;
-  }
+  if (fRecoilID < 0) return;
 
   AssignDamageOwnership();
   IdentifyTrackSplits();
   BuildDamageSegments();
   SelectRecoilParticles();
   AssignSpatialAttachments();
-  //PrintStagedEvent(); //Temporary diagnostic
+  //PrintStagedEvent();
 
-  //Keep every host recoil (getTrack 1) and every entry it descends from
-  int nStaged = static_cast<int>(fStagedRecoils.size());
-  std::vector<bool> recoilsToWrite(nStaged, false);
-  for (int i = 0; i < nStaged; i++) {
-    if (fStagedRecoils[i].getTrack == 0) {
-      continue;
-    }
-    recoilsToWrite[i] = true;
-    int parentIdx = fStagedRecoils[i].parentRecoilIndex;
-    while (parentIdx >= 0 && recoilsToWrite[parentIdx] == false) {
-      recoilsToWrite[parentIdx] = true;
-      parentIdx = fStagedRecoils[parentIdx].parentRecoilIndex;
-    }
-  }
-
-  //Index of each written recoil in the output vectors
-  std::vector<int> newIndex(nStaged, -1);
-  int nWritten = 0;
-  for (int i = 0; i < nStaged; i++) {
-    if (recoilsToWrite[i]) {
-      newIndex[i] = nWritten;
-      nWritten++;
-    }
-  }
-
-  //Copy written recoils into the column vectors, with renumbered indices
-  for (int i = 0; i < nStaged; i++) {
-    if (!recoilsToWrite[i]) {
-      continue;
-    }
-    const RecoilEntry& entry = fStagedRecoils[i];
+  for (int index : fRecoilParticleIndices) {
+    const auto& particle = GetParticle(index);
 
     int parentIndex = -1;
-    if (entry.parentRecoilIndex >= 0) {
-      parentIndex = newIndex[entry.parentRecoilIndex];
+    int parentPdg = 0;
+    int processType = -1;
+    int processSubType = -1;
+
+    if (particle.parentIndex >= 0) {
+      parentIndex = fParticleToRecoilIndex.at(particle.parentIndex);
+      parentPdg = GetParticle(particle.parentIndex).pdg;
     }
 
-    fRecoilEventPDGCode.push_back(entry.pdg);
-    fRecoilEventParentPDGCode.push_back(entry.parentPdg);
-    fRecoilEventEnergy.push_back(entry.energy);
-    fRecoilEventX.push_back(entry.position.x());
-    fRecoilEventY.push_back(entry.position.y());
-    fRecoilEventZ.push_back(entry.position.z());
-    fRecoilEventU.push_back(entry.direction.x());
-    fRecoilEventV.push_back(entry.direction.y());
-    fRecoilEventW.push_back(entry.direction.z());
-    fRecoilEventTime.push_back(entry.time);
-    fRecoilEventProcessType.push_back(entry.processType);
-    fRecoilEventProcessSubType.push_back(entry.processSubType);
-    fRecoilVolumeNumbers.push_back(entry.volumeNumber);
-    fRecoilEventGetTrack.push_back(entry.getTrack);
-    fRecoilEventRecoilIndex.push_back(newIndex[i]);
+    if (particle.creationInteractionIndex >= 0) {
+      const auto& interaction = GetInteraction(particle.creationInteractionIndex);
+      processType = interaction.processType;
+      processSubType = interaction.processSubType;
+    }
+
+    fRecoilEventPDGCode.push_back(particle.pdg);
+    fRecoilEventParentPDGCode.push_back(parentPdg);
+    fRecoilEventEnergy.push_back(particle.initialEnergy);
+    fRecoilEventX.push_back(particle.initialPosition.x());
+    fRecoilEventY.push_back(particle.initialPosition.y());
+    fRecoilEventZ.push_back(particle.initialPosition.z());
+    fRecoilEventU.push_back(particle.initialDirection.x());
+    fRecoilEventV.push_back(particle.initialDirection.y());
+    fRecoilEventW.push_back(particle.initialDirection.z());
+    fRecoilEventTime.push_back(particle.initialTime);
+    fRecoilEventProcessType.push_back(processType);
+    fRecoilEventProcessSubType.push_back(processSubType);
+    fRecoilVolumeNumbers.push_back(particle.volumeNumber);
+    fRecoilEventRecoilIndex.push_back(fParticleToRecoilIndex.at(index));
     fRecoilEventParentRecoilIndex.push_back(parentIndex);
+    fRecoilEventIsLatticeRecoil.push_back(particle.isLatticeRecoil);
+    fRecoilEventIsBookkeeper.push_back(!IsIndependentIon(index));
+    fRecoilEventAttachmentSegmentIndex.push_back(fParticleAttachmentSegmentIndex.at(index));
   }
-  fNRecoils = nWritten;
+
+  fNRecoils = fRecoilParticleIndices.size();
   if (fNRecoils == 0) return;
 
   auto* analysisManager = G4RootAnalysisManager::Instance();
@@ -839,7 +826,9 @@ void PaleoSimOutputManager::ClearRecoilTreeEvent() {
   fRecoilEventProcessType.clear();
   fRecoilEventProcessSubType.clear();
   fRecoilVolumeNumbers.clear();
-  fRecoilEventGetTrack.clear();
+  fRecoilEventIsLatticeRecoil.clear();
+  fRecoilEventIsBookkeeper.clear();
+  fRecoilEventAttachmentSegmentIndex.clear();
   fRecoilEventRecoilIndex.clear();
   fRecoilEventParentRecoilIndex.clear();
   fStagedRecoils.clear();
