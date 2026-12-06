@@ -64,6 +64,7 @@ PaleoSimPhysicsList::PaleoSimPhysicsList(PaleoSimMessenger& messenger): fMesseng
   //recoils are produced down to the region's "proton" production cut.
   auto* emParams = G4EmParameters::Instance();
   emParams->SetMaxNIELEnergy(0.); //opt4 sets 1 MeV, which adds continuous nuclear stopping on top of single scattering
+  emParams->SetLowestMuHadEnergy(5*eV);
   const auto& name = fMessenger.GetRecoilTreeVolume();
   if (!name.empty()) {
       emParams->AddPhysics(name+"Region", "G4EmStandardSS");
