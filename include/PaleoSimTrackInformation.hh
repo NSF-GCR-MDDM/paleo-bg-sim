@@ -15,12 +15,6 @@ class PaleoSimTrackInformation : public G4VUserTrackInformation {
       //Identified displaced lattice nucleus or continuation of one
       G4bool isLatticeRecoil = false;
 
-      //Legacy fields
-      //Remove after updating the stepping action
-      G4int recoilIndex = -1;
-      G4bool getTrack = false;
-      G4bool isHost = false;
-
       void Print() const override {};
 };
 

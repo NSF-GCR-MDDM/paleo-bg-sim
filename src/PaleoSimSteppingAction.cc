@@ -14,7 +14,6 @@
 #include "G4HadronicProcess.hh"
 #include "G4Nucleus.hh"
 #include "G4EmProcessSubType.hh"
-#include "G4Material.hh"
 #include "G4PhysicalConstants.hh"
 #include <cmath>
 #include <map>
@@ -224,15 +223,6 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
             fOutputManager.PushRecoilEventID(eventID);
             PaleoSimVolumeDefinition* vol = fMessenger.GetVolumeByName(preStepVolumeName);
 
-            //Host atoms (Z, A), filled once from the recoil volume's material
-            if (fHostIsotopes.empty()) {
-                for (const auto* element : *preStepPoint->GetMaterial()->GetElementVector()) {
-                    for (const auto* isotope : *element->GetIsotopeVector()) {
-                        fHostIsotopes.insert({isotope->GetZ(), isotope->GetN()});
-                    }
-                }
-            }
-
             auto* trackInfo = dynamic_cast<PaleoSimTrackInformation*>(track->GetUserInformation());
             if (!trackInfo) {
                 trackInfo = new PaleoSimTrackInformation();
@@ -251,29 +241,11 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                 trackInfo->particleIndex = fOutputManager.PushParticle(entry);
             }
 
-            //Primaries and particles entering the volume get a bookkeeping entry
-            G4bool isPrimary = (track->GetParentID() == 0);
-            G4bool isEntering = (preStepPoint->GetStepStatus() == fGeomBoundary);
-            if (trackInfo->recoilIndex < 0 && (isPrimary || isEntering)) {
-                const G4VProcess* creatorProc = track->GetCreatorProcess();
-                G4int creatorType = creatorProc ? creatorProc->GetProcessType() : -1;
-                G4int creatorSubType = creatorProc ? creatorProc->GetProcessSubType() : -1;
-                trackInfo->recoilIndex = fOutputManager.PushRecoil(particleDef->GetPDGEncoding(), 0,
-                                                    preStepPoint->GetKineticEnergy(),
-                                                    preStepPoint->GetPosition(),
-                                                    preStepPoint->GetMomentumDirection(),
-                                                    preStepPoint->GetGlobalTime(),
-                                                    creatorType, creatorSubType, vol->volumeNumber,
-                                                    0, -1); //getTrack, parentRecoilIndex
-            }
-
             //Interaction indices for processes contributing secondaries during this step
             std::map<const G4VProcess*, int> interactionIndices;
             //Step through secondaries
             auto secondaries = step->GetSecondaryInCurrentStep();
             if (secondaries) {
-                G4int parentPdg = particleDef->GetPDGEncoding();
-                G4bool parentIsHost = trackInfo->isHost;
 
                 for (const auto& sec : *secondaries) {
                     G4int pdgCode = sec->GetParticleDefinition()->GetPDGEncoding();
@@ -330,27 +302,7 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                             interaction.targetA = -1;
                         }
                     }
-                    
-                    secInfo->isHost = fHostIsotopes.count({Z, A}) > 0;
-                    const_cast<G4Track*>(sec)->SetUserInformation(secInfo);
-                    G4bool secondaryIsElastic = (type == fElectromagnetic && subtype == fCoulombScattering) || (type == fHadronic && subtype == fHadronElastic);
-
-                    if (trackInfo->isHost && secInfo->isHost && secondaryIsElastic) {
-                        continue; //TODO: this double counts
-                    }
-
-                    if (secInfo->isHost) {
-                        secInfo->recoilIndex = fOutputManager.PushRecoil(pdgCode, parentPdg, sec->GetKineticEnergy(),
-                                                    sec->GetPosition(), sec->GetMomentumDirection(),
-                                                    sec->GetGlobalTime(), type, subtype,
-                                                    vol->volumeNumber, 1, trackInfo->recoilIndex); //getTrack, parentRecoilIndex
-                        continue;
-                    }
-
-                    secInfo->recoilIndex = fOutputManager.PushRecoil(pdgCode, parentPdg, sec->GetKineticEnergy(),
-                                                    sec->GetPosition(), sec->GetMomentumDirection(),
-                                                    sec->GetGlobalTime(), type, subtype,
-                                                    vol->volumeNumber, 0, trackInfo->recoilIndex); //getTrack, parentRecoilIndex
+                const_cast<G4Track*>(sec)->SetUserInformation(secInfo);
                 }
             }
 

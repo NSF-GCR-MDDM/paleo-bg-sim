@@ -581,6 +581,9 @@ void PaleoSimMessenger::CheckForMacroErrors() {
     if (fRecoilTreeVolumes.size()>0) {
         fRecoilTreeStatus = true;
     }
+    if (fDamageTreeStatus && !fRecoilTreeStatus) {
+        G4Exception("PaleoSimMessenger", "MissingRecoilTree", FatalException, "damageTree requires recoilTree volumes to be specified.");
+    }
 
     //Beam source: settings that depend on each other
     if (fSourceType == "beamSource") {

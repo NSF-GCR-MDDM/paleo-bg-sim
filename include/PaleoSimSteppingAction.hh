@@ -1,6 +1,5 @@
 #ifndef PALEOSIMSTEPPINGACTION_HH
 #define PALEOSIMSTEPPINGACTION_HH
-#include <set>
 #include <utility>
 #include "G4UserSteppingAction.hh"
 #include "G4Step.hh"
@@ -27,7 +26,6 @@ private:
     PaleoSimOutputManager& fOutputManager;
     
     G4VPhysicalVolume* prevVolume = nullptr;    
-    std::set<std::pair<G4int,G4int>> fHostIsotopes;
 };
 
 #endif
