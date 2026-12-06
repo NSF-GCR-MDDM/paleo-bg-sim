@@ -45,7 +45,7 @@ public:
     bool GetSecondaryCaptureTreeStatus() const { return fSecondaryCaptureTreeStatus; };
     const std::vector<G4String>& GetSecondaryCaptureTreeVolumes() const { return fSecondaryCaptureTreeVolumes; };
     bool GetRecoilTreeStatus() const { return fRecoilTreeStatus; };
-    const std::vector<G4String>& GetRecoilTreeVolumes() const { return fRecoilTreeVolumes; };
+    const G4String& GetRecoilTreeVolume() const { return fRecoilTreeVolume; };
     bool GetDamageTreeStatus() const { return fDamageTreeStatus; };
     bool GetVRMLStatus() const { return fVRMLStatus; };
 
@@ -167,7 +167,7 @@ private:
     G4UIcmdWithABool* fSetMINTreeStatusCmd = nullptr;
     G4UIcmdWithAString* fSetNeutronTallyTreeVolumesCmd = nullptr;
     G4UIcmdWithAString* fSetSecondaryCaptureTreeVolumesCmd = nullptr;
-    G4UIcmdWithAString* fSetRecoilTreeVolumesCmd = nullptr;
+    G4UIcmdWithAString* fSetRecoilTreeVolumeCmd = nullptr;
     G4UIcmdWithABool* fSetDamageTreeStatusCmd = nullptr;
 
     G4String fOutputFile = "outputFiles/output.root";
@@ -183,7 +183,7 @@ private:
     std::vector<G4String> fSecondaryCaptureTreeVolumes;
     G4bool fSecondaryCaptureTreeStatus = false;
     
-    std::vector<G4String> fRecoilTreeVolumes;
+    G4String fRecoilTreeVolume;
     G4bool fRecoilTreeStatus = false;
     G4bool fDamageTreeStatus = false;
     

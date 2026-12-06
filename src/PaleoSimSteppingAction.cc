@@ -214,11 +214,9 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
     // RECOIL AND DAMAGE RECORDING //
     /////////////////////////////////
     if (fMessenger.GetRecoilTreeStatus()) {
-
-        //Only steps that start in a recoil volume
+        //Only steps that start in the recoil volume
         G4String preStepVolumeName = preStepVolume->GetName();
-        const auto& recoilVolumes = fMessenger.GetRecoilTreeVolumes();
-        if (std::find(recoilVolumes.begin(), recoilVolumes.end(), preStepVolumeName) != recoilVolumes.end()) {
+        if (preStepVolumeName == fMessenger.GetRecoilTreeVolume()) {
 
             fOutputManager.PushRecoilEventID(eventID);
             PaleoSimVolumeDefinition* vol = fMessenger.GetVolumeByName(preStepVolumeName);

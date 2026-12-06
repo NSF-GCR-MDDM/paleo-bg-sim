@@ -64,22 +64,22 @@ PaleoSimPhysicsList::PaleoSimPhysicsList(PaleoSimMessenger& messenger): fMesseng
   //recoils are produced down to the region's "proton" production cut.
   auto* emParams = G4EmParameters::Instance();
   emParams->SetMaxNIELEnergy(0.); //opt4 sets 1 MeV, which adds continuous nuclear stopping on top of single scattering
-  for (const auto& name : fMessenger.GetRecoilTreeVolumes()) {
-    emParams->AddPhysics(name+"Region", "G4EmStandardSS");
+  const auto& name = fMessenger.GetRecoilTreeVolume();
+  if (!name.empty()) {
+      emParams->AddPhysics(name+"Region", "G4EmStandardSS");
   }
 }
 
 void PaleoSimPhysicsList::SetCuts() {
   SetCutsWithDefault();
 
-  // Specialized cuts for tracking volumes
-  for (auto name: fMessenger.GetRecoilTreeVolumes()) {
-    G4Region* trackingRegion =
-        G4RegionStore::GetInstance()->GetRegion(name+"Region", false);
+  // Specialized cuts for tracking volume
+  const auto& name = fMessenger.GetRecoilTreeVolume();
+  if (!name.empty()) {
+      G4Region* trackingRegion = G4RegionStore::GetInstance()->GetRegion(name+"Region", false);
 
     if (trackingRegion) {
-      G4cout << "Applying production cuts to volume: "
-             << name << G4endl;
+      G4cout << "Applying production cuts to volume: " << name << G4endl;
 
       auto* cuts = new G4ProductionCuts();
       cuts->SetProductionCut(50*nanometer, "proton"); //5 eV
@@ -87,8 +87,7 @@ void PaleoSimPhysicsList::SetCuts() {
       trackingRegion->SetProductionCuts(cuts);
     }
     else {
-      G4cout << "WARNING: Could not find region: "
-             << name+"Region" << G4endl;
+      G4cout << "WARNING: Could not find region: " << name+"Region" << G4endl;
     }
   }
 }

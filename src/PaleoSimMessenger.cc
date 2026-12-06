@@ -47,10 +47,10 @@ PaleoSimMessenger::PaleoSimMessenger() {
     fSetSecondaryCaptureTreeVolumesCmd = new G4UIcmdWithAString("/output/setSecondaryCaptureTreeVolumes", this);
     fSetSecondaryCaptureTreeVolumesCmd->SetGuidance("Pair of names of volumes to capture secondaries crossing the boundary between, separated by a space");
     fSetSecondaryCaptureTreeVolumesCmd->SetParameterName("fSecondaryCaptureTreeVolumes", true);
-
-    fSetRecoilTreeVolumesCmd = new G4UIcmdWithAString("/output/setRecoilTreeVolumes", this);
-    fSetRecoilTreeVolumesCmd->SetGuidance("List of names of volumes to track nuclear recoils in, separated by spaces");
-    fSetRecoilTreeVolumesCmd->SetParameterName("fRecoilTreeVolumes", true);
+        
+    fSetRecoilTreeVolumeCmd = new G4UIcmdWithAString("/output/setRecoilTreeVolume", this);
+    fSetRecoilTreeVolumeCmd->SetGuidance("Name of the volume to track nuclear recoils in");
+    fSetRecoilTreeVolumeCmd->SetParameterName("fRecoilTreeVolume", false);
 
     fSetDamageTreeStatusCmd = new G4UIcmdWithABool("/output/setDamageTreeStatus", this);
     fSetDamageTreeStatusCmd->SetGuidance("Enable output of lattice damage segments and potential vacancies");
@@ -239,7 +239,8 @@ PaleoSimMessenger::~PaleoSimMessenger() {
     delete fSetMINTreeStatusCmd;
     delete fSetNeutronTallyTreeVolumesCmd;
     delete fSetSecondaryCaptureTreeVolumesCmd;
-    delete fSetRecoilTreeVolumesCmd;
+    
+    delete fSetRecoilTreeVolumeCmd;
     delete fSetDamageTreeStatusCmd;
     delete fSetVRMLStatusCmd;
 
@@ -340,14 +341,9 @@ void PaleoSimMessenger::SetNewValue(G4UIcommand* command, G4String newValue) {
         fDamageTreeStatus = fSetDamageTreeStatusCmd->GetNewBoolValue(newValue);
         G4cout << "Damage tree output set in macro to: " << newValue << G4endl;
     }
-    else if (command == fSetRecoilTreeVolumesCmd) {
-        std::istringstream iss(newValue);
-        G4String name;
-        G4cout << "Recoil tree will track nuclear recoils in volumes: " << G4endl;
-        while (iss >> name) {
-            fRecoilTreeVolumes.push_back(name);
-            G4cout << "\t" << name << G4endl;
-        }
+    else if (command == fSetRecoilTreeVolumeCmd) {
+        fRecoilTreeVolume = newValue;
+        G4cout << "Recoil tree will track nuclear recoils in volume: " << fRecoilTreeVolume << G4endl;
     }
     else if (command == fNPSCmd) {
         fNPS = std::stoll(newValue);
@@ -572,19 +568,14 @@ void PaleoSimMessenger::CheckForMacroErrors() {
     }
 
     //Check the user-specified volume for recoilTree exists. If so, enable output
-    for (auto volumeName: fRecoilTreeVolumes) {
-        if (!PaleoSimMessenger::VolumeNameExists(volumeName)) {
-            G4Exception("PaleoSimMessenger", "BadRecoilTreeVolume", FatalException,
-            ("Tried to track recoils in "+volumeName+" but volume not found in geometry!").c_str());
-        }
-    }
-    if (fRecoilTreeVolumes.size()>0) {
-        fRecoilTreeStatus = true;
+    fRecoilTreeStatus = !fRecoilTreeVolume.empty();
+    if (fRecoilTreeStatus && !PaleoSimMessenger::VolumeNameExists(fRecoilTreeVolume)) {
+        G4Exception("PaleoSimMessenger", "BadRecoilTreeVolume", FatalException,
+            ("Tried to track recoils in "+fRecoilTreeVolume+" but volume not found in geometry!").c_str());
     }
     if (fDamageTreeStatus && !fRecoilTreeStatus) {
-        G4Exception("PaleoSimMessenger", "MissingRecoilTree", FatalException, "damageTree requires recoilTree volumes to be specified.");
+        G4Exception("PaleoSimMessenger", "MissingRecoilTree", FatalException, "damageTree requires a recoilTree volume to be specified.");
     }
-
     //Beam source: settings that depend on each other
     if (fSourceType == "beamSource") {
         if (fBeamSourceDirectionType == "hist2D" && fBeamSourceType != "hist") {

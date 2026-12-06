@@ -92,16 +92,17 @@ G4VPhysicalVolume* PaleoSimDetectorConstruction::Construct() {
             physWorld = placed;
         }
     }
-
-    //Check for tracking volumes
-    for (auto name: fMessenger.GetRecoilTreeVolumes()) {
+    
+    //Check for tracking volume
+    const auto& name = fMessenger.GetRecoilTreeVolume();
+    if (!name.empty()) {
         G4LogicalVolume* trackingVolume = G4LogicalVolumeStore::GetInstance()->GetVolume(name, false);
         if (trackingVolume) {
             auto* trackingRegion = new G4Region(name+"Region");
             trackingRegion->AddRootLogicalVolume(trackingVolume);
         }
         else {
-                G4cout << "WARNING: Could not find logical volume: "<< name << G4endl;
+            G4cout << "WARNING: Could not find logical volume: " << name << G4endl;
         }
     }
     
