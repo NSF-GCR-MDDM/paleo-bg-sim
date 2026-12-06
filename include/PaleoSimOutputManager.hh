@@ -82,6 +82,7 @@ public:
 
     //RECOIL TREE
     void FillRecoilTreeEvent();
+    void FillDamageTreeEvent();
     void ClearRecoilTreeEvent();
     void PushRecoilEventID(int val) { fRecoilEventID = val; };
     //Add one recoil entry

@@ -789,8 +789,77 @@ void PaleoSimOutputManager::FillRecoilTreeEvent() {
   analysisManager->FillNtupleIColumn(fRecoilID, fRecoilEventIDCol, fRecoilEventID);
   analysisManager->FillNtupleIColumn(fRecoilID, fRecoilNRecoilsCol, fNRecoils);
   analysisManager->AddNtupleRow(fRecoilID);
+  FillDamageTreeEvent();
 }
 
+void PaleoSimOutputManager::FillDamageTreeEvent() {
+  if (fDamageID < 0) return;
+
+  auto* analysisManager = G4RootAnalysisManager::Instance();
+
+  for (int i = 0; i < static_cast<int>(fDamageSegments.size()); i++) {
+    const auto& segment = fDamageSegments[i];
+    const auto& start = GetInteraction(segment.startInteractionIndex);
+
+    int pdg = 0;
+    int ownerIndex = -1;
+
+    if (segment.particleIndex >= 0) {
+      const auto& particle = GetParticle(segment.particleIndex);
+      pdg = particle.pdg;
+      ownerIndex = particle.damageOwnerIndex;
+    }
+    else {
+      //Standalone vacancy
+      ownerIndex = GetParticle(start.projectileIndex).damageOwnerIndex;
+      if (ownerIndex < 0) ownerIndex = start.projectileIndex;
+    }
+
+    int recoilIndex = ownerIndex >= 0 ? fParticleToRecoilIndex.at(ownerIndex) : -1;
+
+    if (recoilIndex < 0) {
+      G4Exception("FillDamageTreeEvent", "DAMAGE002", FatalException, "Missing damage owner in recoilTree");
+    }
+
+    bool isInterrupted = segment.endInteractionIndex >= 0;
+    G4ThreeVector endPosition;
+
+    if (isInterrupted) {
+      endPosition = GetInteraction(segment.endInteractionIndex).position;
+    }
+
+    int targetZ = segment.potentialVacancy ? start.targetZ : -1;
+    int targetA = segment.potentialVacancy ? start.targetA : -1;
+
+    int col = 0;
+    analysisManager->FillNtupleIColumn(fDamageID, col++, fRecoilEventID);
+    analysisManager->FillNtupleIColumn(fDamageID, col++, i);
+    analysisManager->FillNtupleIColumn(fDamageID, col++, recoilIndex);
+    analysisManager->FillNtupleIColumn(fDamageID, col++, pdg);
+    analysisManager->FillNtupleDColumn(fDamageID, col++, segment.startEnergy);
+    analysisManager->FillNtupleDColumn(fDamageID, col++, segment.endEnergy);
+    analysisManager->FillNtupleDColumn(fDamageID, col++, segment.position.x());
+    analysisManager->FillNtupleDColumn(fDamageID, col++, segment.position.y());
+    analysisManager->FillNtupleDColumn(fDamageID, col++, segment.position.z());
+    analysisManager->FillNtupleDColumn(fDamageID, col++, segment.direction.x());
+    analysisManager->FillNtupleDColumn(fDamageID, col++, segment.direction.y());
+    analysisManager->FillNtupleDColumn(fDamageID, col++, segment.direction.z());
+    analysisManager->FillNtupleDColumn(fDamageID, col++, segment.time);
+    analysisManager->FillNtupleIColumn(fDamageID, col++, start.volumeNumber);
+    analysisManager->FillNtupleIColumn(fDamageID, col++, segment.potentialVacancy);
+    analysisManager->FillNtupleIColumn(fDamageID, col++, targetZ);
+    analysisManager->FillNtupleIColumn(fDamageID, col++, targetA);
+    analysisManager->FillNtupleIColumn(fDamageID, col++, GetAttachmentSegmentIndex(segment.startInteractionIndex));
+    analysisManager->FillNtupleIColumn(fDamageID, col++, isInterrupted);
+    analysisManager->FillNtupleDColumn(fDamageID, col++, endPosition.x());
+    analysisManager->FillNtupleDColumn(fDamageID, col++, endPosition.y());
+    analysisManager->FillNtupleDColumn(fDamageID, col++, endPosition.z());
+    analysisManager->FillNtupleIColumn(fDamageID, col++, start.processType);
+    analysisManager->FillNtupleIColumn(fDamageID, col++, start.processSubType);
+
+    analysisManager->AddNtupleRow(fDamageID);
+  }
+}
 
 void PaleoSimOutputManager::ClearPrimariesTreeEvent() {
   fPrimaryEventID = -1;
