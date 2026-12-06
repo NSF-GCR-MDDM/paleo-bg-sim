@@ -167,6 +167,8 @@ private:
     void BuildDamageSegments();
     bool IsIndependentIon(int particleIndex) const;
     void SelectRecoilParticles();
+    int GetAttachmentSegmentIndex(int interactionIndex) const;
+    void AssignSpatialAttachments();
     void PrintStagedEvent() const;  
 
     //Run-level ntuples
@@ -328,6 +330,7 @@ private:
     std::vector<DamageSegment> fDamageSegments;
     std::vector<int> fRecoilParticleIndices;
     std::vector<int> fParticleToRecoilIndex;
+    std::vector<int> fParticleAttachmentSegmentIndex;
 };
 
 #endif

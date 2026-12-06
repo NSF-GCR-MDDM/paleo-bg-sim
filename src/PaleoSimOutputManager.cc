@@ -618,6 +618,25 @@ void PaleoSimOutputManager::SelectRecoilParticles() {
   }
 }
 
+int PaleoSimOutputManager::GetAttachmentSegmentIndex(int interactionIndex) const {
+  if (interactionIndex < 0) return -1;
+
+  const auto& interaction = GetInteraction(interactionIndex);
+
+  //Direct attachment to an interrupted TRIM segment
+  if (interaction.endingDamageSegmentIndex >= 0) return interaction.endingDamageSegmentIndex;
+
+  //Otherwise inherit the projectile's attachment
+  return fParticleAttachmentSegmentIndex.at(interaction.projectileIndex);
+}
+
+void PaleoSimOutputManager::AssignSpatialAttachments() {
+  fParticleAttachmentSegmentIndex.assign(fStagedParticles.size(), -1);
+
+  for (int i = 0; i < static_cast<int>(fStagedParticles.size()); i++) {
+    fParticleAttachmentSegmentIndex[i] = GetAttachmentSegmentIndex(GetParticle(i).creationInteractionIndex);
+  }
+}
 
 //Temporary diagnostic output for staged event records
 void PaleoSimOutputManager::PrintStagedEvent() const {
@@ -671,6 +690,7 @@ void PaleoSimOutputManager::FillRecoilTreeEvent() {
   IdentifyTrackSplits();
   BuildDamageSegments();
   SelectRecoilParticles();
+  AssignSpatialAttachments();
   //PrintStagedEvent(); //Temporary diagnostic
 
   //Keep every host recoil (getTrack 1) and every entry it descends from
@@ -815,6 +835,7 @@ void PaleoSimOutputManager::ClearRecoilTreeEvent() {
   fDamageSegments.clear();
   fRecoilParticleIndices.clear();
   fParticleToRecoilIndex.clear();
+  fParticleAttachmentSegmentIndex.clear();
 }
 
 
