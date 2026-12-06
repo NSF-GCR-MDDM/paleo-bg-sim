@@ -135,6 +135,7 @@ public:
         //Assigned during end-of-event processing
         bool requiresSplit = false;
         int endingDamageSegmentIndex = -1;
+        int attachmentSegmentIndex = -1;
     };
     //Stage particle and interaction records
     int PushParticle(const ParticleRecord& entry);

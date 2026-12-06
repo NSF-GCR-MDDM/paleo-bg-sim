@@ -620,21 +620,34 @@ void PaleoSimOutputManager::SelectRecoilParticles() {
 
 int PaleoSimOutputManager::GetAttachmentSegmentIndex(int interactionIndex) const {
   if (interactionIndex < 0) return -1;
-
-  const auto& interaction = GetInteraction(interactionIndex);
-
-  //Direct attachment to an interrupted TRIM segment
-  if (interaction.endingDamageSegmentIndex >= 0) return interaction.endingDamageSegmentIndex;
-
-  //Otherwise inherit the projectile's attachment
-  return fParticleAttachmentSegmentIndex.at(interaction.projectileIndex);
+  return GetInteraction(interactionIndex).attachmentSegmentIndex;
 }
 
 void PaleoSimOutputManager::AssignSpatialAttachments() {
   fParticleAttachmentSegmentIndex.assign(fStagedParticles.size(), -1);
+  std::vector<int> currentAttachments(fStagedParticles.size(), -1);
 
-  for (int i = 0; i < static_cast<int>(fStagedParticles.size()); i++) {
-    fParticleAttachmentSegmentIndex[i] = GetAttachmentSegmentIndex(GetParticle(i).creationInteractionIndex);
+  for (auto& interaction : fStagedInteractions) {
+    int projectileIndex = interaction.projectileIndex;
+    int attachment = currentAttachments[projectileIndex];
+
+    //Override the inherited attachment at a preserved collision
+    if (interaction.endingDamageSegmentIndex >= 0) {
+      attachment = interaction.endingDamageSegmentIndex;
+    }
+
+    interaction.attachmentSegmentIndex = attachment;
+
+    //Assign creation and current attachments to secondary particles
+    for (int index : interaction.secondaryIndices) {
+      fParticleAttachmentSegmentIndex[index] = attachment;
+      currentAttachments[index] = attachment;
+    }
+
+    //Update the attachment of a continuing projectile
+    if (interaction.survivingProjectileIndex == projectileIndex) {
+      currentAttachments[projectileIndex] = attachment;
+    }
   }
 }
 
