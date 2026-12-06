@@ -113,9 +113,7 @@ public:
         G4ThreeVector position;
         double time = 0.;
 
-        double preStepEnergy = 0.;
         double incomingEnergy = 0.;
-        G4ThreeVector incomingDirection;
 
         double outgoingProjectileEnergy = -1.;
         G4ThreeVector outgoingProjectileDirection;

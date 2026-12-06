@@ -263,9 +263,7 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                         interaction.position = sec->GetPosition();
                         interaction.time = sec->GetGlobalTime();
 
-                        interaction.preStepEnergy = preStepPoint->GetKineticEnergy();
-                        interaction.incomingEnergy = interaction.preStepEnergy;
-                        interaction.incomingDirection = preStepPoint->GetMomentumDirection();
+                        interaction.incomingEnergy = preStepPoint->GetKineticEnergy();
 
                         interactionIndices[proc] = fOutputManager.PushInteraction(interaction);
                     }
@@ -326,9 +324,7 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                     interaction.position = postStepPoint->GetPosition();
                     interaction.time = postStepPoint->GetGlobalTime();
 
-                    interaction.preStepEnergy = preStepPoint->GetKineticEnergy();
-                    interaction.incomingEnergy = interaction.preStepEnergy;
-                    interaction.incomingDirection = preStepPoint->GetMomentumDirection();
+                    interaction.incomingEnergy = preStepPoint->GetKineticEnergy();
 
                     interactionIndices[stepProc] = fOutputManager.PushInteraction(interaction);
                 }
@@ -437,7 +433,7 @@ void PaleoSimSteppingAction::ClassifyInteraction(PaleoSimOutputManager::Interact
         }
     }
 
-    //Ordinary elastic scattering with one explicit target recoil
+    //Elastic models update the projectile in place and emit the target as a secondary.
     if (isElastic && interaction.secondaryIndices.size() == 1 && targetMatches.size() == 1) {
         interaction.survivingTargetIndex = targetMatches.front();
     }
