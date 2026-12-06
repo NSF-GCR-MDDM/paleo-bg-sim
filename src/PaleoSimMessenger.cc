@@ -52,6 +52,11 @@ PaleoSimMessenger::PaleoSimMessenger() {
     fSetRecoilTreeVolumesCmd->SetGuidance("List of names of volumes to track nuclear recoils in, separated by spaces");
     fSetRecoilTreeVolumesCmd->SetParameterName("fRecoilTreeVolumes", true);
 
+    fSetDamageTreeStatusCmd = new G4UIcmdWithABool("/output/setDamageTreeStatus", this);
+    fSetDamageTreeStatusCmd->SetGuidance("Enable output of lattice damage segments and potential vacancies");
+    fSetDamageTreeStatusCmd->SetParameterName("fDamageTreeStatus", true);
+    fSetDamageTreeStatusCmd->SetDefaultValue(fDamageTreeStatus);
+
     fSetVRMLStatusCmd = new G4UIcmdWithABool("/output/setVRMLOutputStatus", this);
     fSetVRMLStatusCmd->SetGuidance("If true, will save vrml file of geometry in current folder with same name as geometry macro.");
     fSetVRMLStatusCmd->SetParameterName("fVRMLStatus", true); 
@@ -235,6 +240,7 @@ PaleoSimMessenger::~PaleoSimMessenger() {
     delete fSetNeutronTallyTreeVolumesCmd;
     delete fSetSecondaryCaptureTreeVolumesCmd;
     delete fSetRecoilTreeVolumesCmd;
+    delete fSetDamageTreeStatusCmd;
     delete fSetVRMLStatusCmd;
 
     delete fGeneratorDirectory;
@@ -329,6 +335,10 @@ void PaleoSimMessenger::SetNewValue(G4UIcommand* command, G4String newValue) {
             fSecondaryCaptureTreeVolumes.push_back(name);
             G4cout << "\t" << name << G4endl;
         }
+    }
+    else if (command == fSetDamageTreeStatusCmd) {
+        fDamageTreeStatus = fSetDamageTreeStatusCmd->GetNewBoolValue(newValue);
+        G4cout << "Damage tree output set in macro to: " << newValue << G4endl;
     }
     else if (command == fSetRecoilTreeVolumesCmd) {
         std::istringstream iss(newValue);
