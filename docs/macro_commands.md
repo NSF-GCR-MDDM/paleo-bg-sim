@@ -2,7 +2,7 @@
 
 Automatically generated from PaleoSimMessenger.hh and PaleoSimMessenger.cc with genMacroDoc.py
 
-Last generated on: 2026-06-25 17:13
+Last generated on: 2026-11-23 15:04
 
 ## /geom/
 
@@ -13,7 +13,7 @@ Last generated on: 2026-06-25 17:13
 ## /output/
 
 - **/output/setOutputFormat** (optional) — `fOutputFormat`
-  - Description: Set output format: 'root' or 'h5'
+  - Description: Set output format: 'root'
   - Default: `fmt`
 
 - **/output/setPrimariesTreeStatus** (optional) — `fPrimariesTreeStatus`
@@ -162,4 +162,16 @@ Last generated on: 2026-06-25 17:13
 - **/generator/diskSource/setDiskSourceDirection** (required) — ``
   - Description: Set direction of particles emergying from the disk
   - Default: `val;}`
+
+- **/generator/radioactiveParentSource/setRadioactiveParentSourceVolumeName** (optional) — `fRadioactiveParentSourceVolumeName`
+  - Description: Set volume to inject particles into, must be defined in geometry file
+  - Default: `val; }`
+
+- **/generator/radioactiveParentSource/setRadioactiveParentSourceIsotope** (optional) — `fRadioactiveParentSourceIsotope`
+  - Description: Input the atomic mass of the isotope appended to the chemical symbol
+  - Default: `val; }`
+
+- **/generator/radioactiveParentSource/setRadioactiveParentSourceAgeYrs** (optional) — `fRadioactiveParentSourceAgeYrs`
+  - Description: Input age of the source in yrs
+  - Default: `val; }`
 

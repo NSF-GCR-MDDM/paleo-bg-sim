@@ -67,7 +67,6 @@ public:
     G4String GetMuteMountainProfileFilename() const { return fMuteMountainProfileFilename;};
     G4double GetMuteFluxDepth() const { return fMuteFluxDepth;};
     G4double GetMuteFluxNormalization() const { return fMuteFluxNormalization;};
- 
     //
     //CRY generator
     G4String GetCRYFilename() const { return fCRYFilename; };
@@ -118,6 +117,14 @@ public:
     void SetDiskSourcePosition(G4ThreeVector val) { fDiskSourcePosition = val;};
     void SetDiskSourceAxis(G4ThreeVector val) { fDiskSourceAxis = val;};
     void SetDiskSourceDirection(G4ThreeVector val) { fDiskSourceDirection = val;};
+    // Radioactive Parent Source
+    G4String GetRadioactiveParentSourceVolumeName() const { return fRadioactiveParentSourceVolumeName; };
+    G4String GetRadioactiveParentSourceIsotope() const { return fRadioactiveParentSourceIsotope; };
+    G4double GetRadioactiveParentSourceAgeYrs() const { return fRadioactiveParentSourceAgeYrs; };
+    void SetRadioactiveParentSourceVolumeName(G4String val) { fRadioactiveParentSourceVolumeName = val; };
+    void SetRadioactiveParentSourceIsotope(G4String val) { fRadioactiveParentSourceIsotope = val; };
+    void SetRadioactiveParentSourceAgeYrs(G4double val) { fRadioactiveParentSourceAgeYrs = val; }; 
+    
     
     //Geometric calculations
     void ComputeCoordinates();
@@ -141,6 +148,19 @@ public:
         }
         return nullptr;
     }
+
+    G4double GetTargetVolume(const std::string& name) const {
+        PaleoSimVolumeDefinition* def = GetVolumeByName(name);
+        if (!def) {
+            G4cerr << "Error: Volume '" << name << "' not found." << G4endl;
+            return 0.0;
+        }
+    
+        G4double cubicVol = def->logical->GetSolid()->GetCubicVolume();
+        G4cout << "Volume of " << name << ": " << cubicVol << " mm^3" << G4endl;
+        return cubicVol; 
+    }
+    
     //For overwriting the volume list with one sorted by hierarchy (guarantee parents placed before children)
     void OverwriteVolumes(const std::vector<PaleoSimVolumeDefinition*>& newVolumes) {
         fVolumes = newVolumes;
@@ -200,6 +220,7 @@ private:
           "CRYGenerator", //Samples root file containing list of events
           "SCTGenerator", //Samples root file containing secondaryCaptureTree
           "volumetricSource", //Samples particles from a flat Volumetric with supplied direction and spectrum 
+          "radioactiveParentSource", //Injects 0 KE parents into a volume and handles decays
           "diskSource"
       };
     
@@ -280,6 +301,15 @@ private:
     G4ThreeVector fDiskSourcePosition = G4ThreeVector(0,0,0);
     G4ThreeVector fDiskSourceAxis = G4ThreeVector(0,0,1);
     G4ThreeVector fDiskSourceDirection = G4ThreeVector(0,0,1);
+    //
+    // Radioactive Parent Source
+    G4UIdirectory* fRadioactiveParentSourceDirectory = nullptr;
+    G4UIcmdWithAString* fSetRadioactiveParentSourceVolumeNameCmd = nullptr;
+    G4UIcmdWithAString* fSetRadioactiveParentSourceIsotopeCmd = nullptr;
+    G4UIcmdWithADouble* fSetRadioactiveParentSourceAgeYrsCmd = nullptr;
+    G4String fRadioactiveParentSourceVolumeName = "";
+    G4String fRadioactiveParentSourceIsotope = "u238";
+    G4double fRadioactiveParentSourceAgeYrs = 1000000000.*year;
 
 };
 

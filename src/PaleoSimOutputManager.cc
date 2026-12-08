@@ -118,6 +118,13 @@ void PaleoSimOutputManager::BookHeader() {
     fHeaderMuteFluxNormalizationCol = analysisManager->CreateNtupleDColumn(fHeaderID, "muteFluxNormalization");
   }
 
+  //RAPS generator
+  if (fMessenger.GetSourceType()=="radioactiveParentSource") {
+    fHeaderRadioactiveParentSourceAgeYrsCol = analysisManager->CreateNtupleDColumn(fHeaderID, "RAPSAgeYrs");
+    fHeaderRadioactiveParentSourceIsotopeCol = analysisManager->CreateNtupleSColumn(fHeaderID, "RAPSIsotopeName");
+    fHeaderRadioactiveParentSourceVolumeCol = analysisManager->CreateNtupleDColumn(fHeaderID, "RAPSVolume");
+  }
+
   analysisManager->FinishNtuple(fHeaderID);
 }
 
@@ -296,6 +303,13 @@ void PaleoSimOutputManager::FillRunLevelNtuples() {
   //MUTE generator
   if (fMessenger.GetSourceType()=="muteGenerator") {
     analysisManager->FillNtupleDColumn(fHeaderID, fHeaderMuteFluxNormalizationCol, fMessenger.GetMuteFluxNormalization());
+  }
+
+  //RAPS generator
+  if (fMessenger.GetSourceType()=="radioactiveParentSource") {
+    analysisManager->FillNtupleDColumn(fHeaderID, fHeaderRadioactiveParentSourceAgeYrsCol, fMessenger.GetRadioactiveParentSourceAgeYrs());
+    analysisManager->FillNtupleSColumn(fHeaderID, fHeaderRadioactiveParentSourceIsotopeCol, fMessenger.GetRadioactiveParentSourceIsotope());
+    analysisManager->FillNtupleDColumn(fHeaderID, fHeaderRadioactiveParentSourceVolumeCol, fMessenger.GetTargetVolume(fMessenger.GetRadioactiveParentSourceVolumeName()));
   }
 
   analysisManager->AddNtupleRow(fHeaderID);

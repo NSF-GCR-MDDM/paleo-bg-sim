@@ -1,0 +1,21 @@
+#Geometry commands
+/geom/setGeometry /macroFiles/geometry/radiogenic.geo
+
+#Source commands
+/generator/setSourceType radioactiveParentSource
+/generator/setNPS 100000
+/generator/radioactiveParentSource/setRadioactiveParentSourceVolumeName Crystal
+/generator/radioactiveParentSource/setRadioactiveParentSourceIsotope u238
+/generator/radioactiveParentSource/setRadioactiveParentSourceAgeYrs 1200000000
+
+#Output commands
+/output/setPrimariesTreeStatus false
+/output/setRecoilTreeVolumes Crystal
+/output/setVRMLOutputStatus false
+/output/setOutputFormat root
+
+#Verbosity settings
+/control/verbose 0
+/run/verbose 0
+/event/verbose 0
+/tracking/verbose 0

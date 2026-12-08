@@ -26,6 +26,15 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
     const G4StepPoint* postStepPoint = step->GetPostStepPoint();
     const G4VPhysicalVolume* postStepVolume = postStepPoint->GetPhysicalVolume();
 
+    if (fMessenger.GetSourceType() == "radioactiveParentSource") {
+        G4double maxTime = fMessenger.GetRadioactiveParentSourceAgeYrs() * 31556952.0 * CLHEP::s;
+
+        if (track->GetGlobalTime() > maxTime) {
+            const_cast<G4Track*>(track)->SetTrackStatus(fStopAndKill);
+            return;
+        }
+    }
+
     //If first track in step, reset prevVolume--this is the prev step point of the previous step
     if (track->GetCurrentStepNumber() == 1) {
         prevVolume = nullptr;
@@ -171,10 +180,12 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                 // Get volume names and check if we need to capture this particle
                 const G4String& prevVolName = preStepVolume->GetName();
                 const G4String& curVolName = postStepVolume->GetName();
+                G4ThreeVector momentumDirection = preStepPoint->GetMomentumDirection();
 
                 // TODO: Currently using two volumes to define boundary, need to modify to accommodate capturing at the top surface of any volume
                 if ((std::find(captureVolumes.begin(), captureVolumes.end(), prevVolName) != captureVolumes.end()) &&
-                    (std::find(captureVolumes.begin(), captureVolumes.end(), curVolName) != captureVolumes.end())) {
+                    (std::find(captureVolumes.begin(), captureVolumes.end(), curVolName) != captureVolumes.end()) &&
+                    (momentumDirection.z() < 0)) {
                         // Push eventID
                         fOutputManager.PushSecondaryCaptureEventID(eventID);
                         fOutputManager.PushSecondaryCaptureEventEntryPDG(particlePDG);
@@ -187,7 +198,6 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
                         fOutputManager.PushSecondaryCaptureEventEntryY(position.y());
                         fOutputManager.PushSecondaryCaptureEventEntryZ(position.z());
 
-                        G4ThreeVector momentumDirection = preStepPoint->GetMomentumDirection();
                         fOutputManager.PushSecondaryCaptureEventEntryU(momentumDirection.x());
                         fOutputManager.PushSecondaryCaptureEventEntryV(momentumDirection.y());
                         fOutputManager.PushSecondaryCaptureEventEntryW(momentumDirection.z());
@@ -249,6 +259,7 @@ void PaleoSimSteppingAction::UserSteppingAction(const G4Step* step) {
             /////////////////
             //NOTE: WARNING: NR recoil is KE of NR, NOT DEPOSITED. These are different if the ion ranges out, but we 
             //are using TRIM or some other track-based code for simulating actual tracks and handling ranging out.
+
             //Get the secondaries
             auto secondaries = step->GetSecondaryInCurrentStep();
             if (secondaries) {

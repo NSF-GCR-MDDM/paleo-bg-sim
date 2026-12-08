@@ -145,6 +145,11 @@ private:
     //MUTE header columns
     G4int fHeaderMuteFluxNormalizationCol = -1;
 
+    //RAPS header columns
+    G4int fHeaderRadioactiveParentSourceVolumeCol = -1;
+    G4int fHeaderRadioactiveParentSourceAgeYrsCol = -1;
+    G4int fHeaderRadioactiveParentSourceIsotopeCol = -1;
+
     //Geometry scalar column IDs
     G4int fGeometryNameCol = -1;
     G4int fGeometryShapeCol = -1;

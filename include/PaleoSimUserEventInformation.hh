@@ -26,6 +26,7 @@ class PaleoSimUserEventInformation : public G4VUserEventInformation {
       G4ThreeVector CRYCorePosition;
       G4double CRYCoreTheta,CRYCorePhi;
       G4double CRYTotalEnergy;
+      //
       
       void Print() const override {};
   };
