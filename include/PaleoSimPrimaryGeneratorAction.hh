@@ -23,7 +23,6 @@
 #include "PaleoSimPrimarySources/PaleoSimCrySource.hh"
 #include "PaleoSimPrimarySources/PaleoSimSCTSource.hh"
 #include "PaleoSimPrimarySources/PaleoSimMuteSource.hh"
-#include "PaleoSimPrimarySources/PaleoSimRadiogenicSource.hh"
 #include "PaleoSimPrimarySources/PaleoSimRadioactiveParentSource.hh"
 
 class PaleoSimPrimaryGeneratorAction : public G4VUserPrimaryGeneratorAction {
@@ -52,7 +51,6 @@ private:
     PaleoSimCrySource* fCrySource = nullptr;
     PaleoSimSCTSource* fSCTSource = nullptr;
     PaleoSimMuteSource* fMuteSource = nullptr;
-    PaleoSimRadiogenicSource* fRadiogenicSource = nullptr;
     PaleoSimRadioactiveParentSource* fRadioactiveParentSource = nullptr;
 };
 

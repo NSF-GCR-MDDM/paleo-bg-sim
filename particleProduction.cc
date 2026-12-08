@@ -150,6 +150,12 @@ int main(int argc, char** argv) {
   // 9. Initialize run manager AFTER all setup is complete
   runManager->Initialize();  // or RunInitialization if directly used
 
+  // 9.5. Set radioactive decay threshold if radioactive parent source is being used
+  if (messenger->GetSourceType() == "radioactiveParentSource") {
+    auto* UImanager = G4UImanager::GetUIpointer();
+    UImanager->ApplyCommand("/process/had/rdm/thresholdForVeryLongDecayTime 1.0e19 s");
+  }
+
   // 10. BeamOn loop (manual, from messenger)
   G4int nps = messenger->GetNPS();
   runManager->BeamOn(nps);

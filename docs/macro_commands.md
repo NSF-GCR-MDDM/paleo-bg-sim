@@ -2,7 +2,7 @@
 
 Automatically generated from PaleoSimMessenger.hh and PaleoSimMessenger.cc with genMacroDoc.py
 
-Last generated on: 2026-10-25 21:58
+Last generated on: 2026-11-23 15:04
 
 ## /geom/
 
@@ -163,15 +163,15 @@ Last generated on: 2026-10-25 21:58
   - Description: Set direction of particles emergying from the disk
   - Default: `val;}`
 
-- **/generator/radiogenicSource/setRadiogenicSourceFilename** (optional) — `fRadiogenicSourceFilename`
-  - Description: Input name of root file containing decayTree
-  - Default: `""`
-
-- **/generator/radiogenicSource/setRadiogenicSourceVolumeName** (optional) — `fRadiogenicSourceVolumeName`
-  - Description: Set volume to generate particles in, must be defined in geometry file
+- **/generator/radioactiveParentSource/setRadioactiveParentSourceVolumeName** (optional) — `fRadioactiveParentSourceVolumeName`
+  - Description: Set volume to inject particles into, must be defined in geometry file
   - Default: `val; }`
 
-- **/generator/radiogenicSource/setRadiogenicSourceAgeYrs** (optional) — `fRadiogenicSourceAgeYrs`
-  - Description: Set age of source volume in years
+- **/generator/radioactiveParentSource/setRadioactiveParentSourceIsotope** (optional) — `fRadioactiveParentSourceIsotope`
+  - Description: Input the atomic mass of the isotope appended to the chemical symbol
+  - Default: `val; }`
+
+- **/generator/radioactiveParentSource/setRadioactiveParentSourceAgeYrs** (optional) — `fRadioactiveParentSourceAgeYrs`
+  - Description: Input age of the source in yrs
   - Default: `val; }`
 

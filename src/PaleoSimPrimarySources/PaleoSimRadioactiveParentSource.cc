@@ -19,7 +19,7 @@ PaleoSimRadioactiveParentSource::~PaleoSimRadioactiveParentSource() {
 }
 
 void PaleoSimRadioactiveParentSource::InitializeSource() {
-    // 1. Resolve source volume definition
+    // Find source volume definition
     G4String volumeName = fMessenger.GetRadioactiveParentSourceVolumeName();
     fSourceVolumeDefinition = fMessenger.GetVolumeByName(volumeName);
     if (!fSourceVolumeDefinition) {
@@ -27,7 +27,7 @@ void PaleoSimRadioactiveParentSource::InitializeSource() {
                     ("PaleoSimVolumeDefinition '" + volumeName + "' not found!").c_str());
     }
 
-    // 2. Fetch parent ground-state nucleus from G4IonTable 
+    // Fetch parent from G4IonTable 
     // Supports 238U, 235U, and 232Th for now
     G4String isotope = fMessenger.GetRadioactiveParentSourceIsotope();
     G4IonTable* ionTable = G4IonTable::GetIonTable();
@@ -50,14 +50,15 @@ void PaleoSimRadioactiveParentSource::InitializeSource() {
 }
 
 void PaleoSimRadioactiveParentSource::GeneratePrimaries(G4Event* anEvent) {
-    // 1. Sample uniform random 3D position inside the crystal
+    if (!fParentIon) {
+        InitializeSource();
+    }
     G4ThreeVector position = fSourceVolumeDefinition->GenerateRandomPointInside();
 
-    // 2. Create primary parent at rest (0 Kinetic Energy, 0 Momentum, Time = 0.0)
+    // Create primary parent at rest 
     auto* primary = new G4PrimaryParticle(fParentIon, 0.0, 0.0, 0.0);
     primary->SetMass(fParentIon->GetPDGMass());
 
-    // 3. Create primary vertex and attach to event
     auto* vertex = new G4PrimaryVertex(position, 0.0 * ns);
     vertex->SetPrimary(primary);
     anEvent->AddPrimaryVertex(vertex);

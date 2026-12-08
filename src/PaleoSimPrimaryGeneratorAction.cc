@@ -59,13 +59,9 @@ PaleoSimPrimaryGeneratorAction::PaleoSimPrimaryGeneratorAction(PaleoSimMessenger
     fDiskSource = new PaleoSimDiskSource(fMessenger);
     fDiskSource->InitializeSource();
   }
-  else if (sourceType == "radiogenicSource") {
-    fRadiogenicSource = new PaleoSimRadiogenicSource(fMessenger);
-    fRadiogenicSource->InitializeSource();
-  }
   else if (sourceType == "radioactiveParentSource") {
     fRadioactiveParentSource = new PaleoSimRadioactiveParentSource(fMessenger);
-    fRadioactiveParentSource->InitializeSource();
+    // fRadioactiveParentSource->InitializeSource();
   }
   else {
     G4Exception("PaleoSimPrimaryGeneratorAction::PaleoSimPrimaryGeneratorAction", "001", FatalException,
@@ -80,7 +76,6 @@ PaleoSimPrimaryGeneratorAction::~PaleoSimPrimaryGeneratorAction() {
     delete fDiskSource;
     delete fCrySource;
     delete fSCTSource;
-    delete fRadiogenicSource;
     delete fRadioactiveParentSource;
 }
 
@@ -112,10 +107,6 @@ void PaleoSimPrimaryGeneratorAction::GeneratePrimaries(G4Event* anEvent) {
   //Disk source
   else if (sourceType == "diskSource") {  
     fDiskSource->GeneratePrimaries(anEvent);
-  }
-  //Radiogenic Source
-  else if (sourceType == "radiogenicSource") {
-    fRadiogenicSource->GeneratePrimaries(anEvent);
   }
   //Radioactive Parent Source
   else if (sourceType == "radioactiveParentSource") {

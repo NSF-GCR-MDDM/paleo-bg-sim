@@ -118,6 +118,13 @@ void PaleoSimOutputManager::BookHeader() {
     fHeaderMuteFluxNormalizationCol = analysisManager->CreateNtupleDColumn(fHeaderID, "muteFluxNormalization");
   }
 
+  //RAPS generator
+  if (fMessenger.GetSourceType()=="radioactiveParentSource") {
+    fHeaderRadioactiveParentSourceAgeYrsCol = analysisManager->CreateNtupleDColumn(fHeaderID, "RAPSAgeYrs");
+    fHeaderRadioactiveParentSourceIsotopeCol = analysisManager->CreateNtupleSColumn(fHeaderID, "RAPSIsotopeName");
+    fHeaderRadioactiveParentSourceVolumeCol = analysisManager->CreateNtupleDColumn(fHeaderID, "RAPSVolume");
+  }
+
   analysisManager->FinishNtuple(fHeaderID);
 }
 
@@ -257,7 +264,6 @@ void PaleoSimOutputManager::BookRecoil() {
   analysisManager->CreateNtupleDColumn(fRecoilID, "processSubType", fRecoilEventProcessSubType);
   fRecoilNRecoilsCol = analysisManager->CreateNtupleIColumn(fRecoilID, "nRecoils");
   analysisManager->CreateNtupleIColumn(fRecoilID, "volumeNumbers", fRecoilVolumeNumbers);
-  fRecoilClusterSizeCol = analysisManager->CreateNtupleIColumn(fRecoilID, "clusterSize");
 
   analysisManager->FinishNtuple(fRecoilID);
 }
@@ -297,6 +303,13 @@ void PaleoSimOutputManager::FillRunLevelNtuples() {
   //MUTE generator
   if (fMessenger.GetSourceType()=="muteGenerator") {
     analysisManager->FillNtupleDColumn(fHeaderID, fHeaderMuteFluxNormalizationCol, fMessenger.GetMuteFluxNormalization());
+  }
+
+  //RAPS generator
+  if (fMessenger.GetSourceType()=="radioactiveParentSource") {
+    analysisManager->FillNtupleDColumn(fHeaderID, fHeaderRadioactiveParentSourceAgeYrsCol, fMessenger.GetRadioactiveParentSourceAgeYrs());
+    analysisManager->FillNtupleSColumn(fHeaderID, fHeaderRadioactiveParentSourceIsotopeCol, fMessenger.GetRadioactiveParentSourceIsotope());
+    analysisManager->FillNtupleDColumn(fHeaderID, fHeaderRadioactiveParentSourceVolumeCol, fMessenger.GetTargetVolume(fMessenger.GetRadioactiveParentSourceVolumeName()));
   }
 
   analysisManager->AddNtupleRow(fHeaderID);
@@ -395,7 +408,6 @@ void PaleoSimOutputManager::FillRecoilTreeEvent() {
 
   analysisManager->FillNtupleIColumn(fRecoilID, fRecoilEventIDCol, fRecoilEventID);
   analysisManager->FillNtupleIColumn(fRecoilID, fRecoilNRecoilsCol, fNRecoils);
-  analysisManager->FillNtupleIColumn(fRecoilID, fRecoilClusterSizeCol, fRecoilClusterSize);
 
   analysisManager->AddNtupleRow(fRecoilID);
 }

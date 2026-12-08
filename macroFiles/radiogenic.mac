@@ -2,14 +2,14 @@
 /geom/setGeometry /macroFiles/geometry/radiogenic.geo
 
 #Source commands
-/generator/setSourceType radiogenicSource
-/generator/setNPS 10000
-/generator/radiogenicSource/setRadiogenicSourceFilename /home/pspranav/paleo-rg-gen/decayChainGenerator/outputFiles/u238_1mil.root
-/generator/radiogenicSource/setRadiogenicSourceVolumeName Crystal
-/generator/radiogenicSource/setRadiogenicSourceAgeYrs 100000000
+/generator/setSourceType radioactiveParentSource
+/generator/setNPS 100000
+/generator/radioactiveParentSource/setRadioactiveParentSourceVolumeName Crystal
+/generator/radioactiveParentSource/setRadioactiveParentSourceIsotope u238
+/generator/radioactiveParentSource/setRadioactiveParentSourceAgeYrs 1200000000
 
 #Output commands
-/output/setPrimariesTreeStatus true
+/output/setPrimariesTreeStatus false
 /output/setRecoilTreeVolumes Crystal
 /output/setVRMLOutputStatus false
 /output/setOutputFormat root

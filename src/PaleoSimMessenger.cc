@@ -218,20 +218,6 @@ PaleoSimMessenger::PaleoSimMessenger() {
     fSetDiskSourceDirectionCmd->SetGuidance("Set direction of particles emergying from the disk");
     fSetDiskSourceDirectionCmd->SetDefaultValue(fDiskSourceDirection);
 
-    //Radiogenic Source Generator
-    fSetRadiogenicSourceFilenameCmd = new G4UIcmdWithAString("/generator/radiogenicSource/setRadiogenicSourceFilename", this);
-    fSetRadiogenicSourceFilenameCmd->SetGuidance("Input name of root file containing decayTree");
-    fSetRadiogenicSourceFilenameCmd->SetParameterName("fRadiogenicSourceFilename", true);
-    fSetRadiogenicSourceFilenameCmd->SetDefaultValue(fRadiogenicSourceFilename);
-    fSetRadiogenicSourceVolumeNameCmd = new G4UIcmdWithAString("/generator/radiogenicSource/setRadiogenicSourceVolumeName", this);
-    fSetRadiogenicSourceVolumeNameCmd->SetGuidance("Set volume to generate particles in, must be defined in geometry file");
-    fSetRadiogenicSourceVolumeNameCmd->SetParameterName("fRadiogenicSourceVolumeName", true);
-    fSetRadiogenicSourceVolumeNameCmd->SetDefaultValue(fRadiogenicSourceVolumeName);
-    fSetRadiogenicSourceAgeYrsCmd = new G4UIcmdWithADouble("/generator/radiogenicSource/setRadiogenicSourceAgeYrs", this);
-    fSetRadiogenicSourceAgeYrsCmd->SetGuidance("Set age of source volume in years");
-    fSetRadiogenicSourceAgeYrsCmd->SetParameterName("fRadiogenicSourceAgeYrs", true);
-    fSetRadiogenicSourceAgeYrsCmd->SetDefaultValue(fRadiogenicSourceAgeYrs);
-
     //Radioactive Parent Source
     fSetRadioactiveParentSourceVolumeNameCmd = new G4UIcmdWithAString("/generator/radioactiveParentSource/setRadioactiveParentSourceVolumeName", this);
     fSetRadioactiveParentSourceVolumeNameCmd->SetGuidance("Set volume to inject particles into, must be defined in geometry file");
@@ -241,6 +227,10 @@ PaleoSimMessenger::PaleoSimMessenger() {
     fSetRadioactiveParentSourceIsotopeCmd->SetGuidance("Input the atomic mass of the isotope appended to the chemical symbol");
     fSetRadioactiveParentSourceIsotopeCmd->SetParameterName("fRadioactiveParentSourceIsotope", true);
     fSetRadioactiveParentSourceIsotopeCmd->SetDefaultValue(fRadioactiveParentSourceIsotope);
+    fSetRadioactiveParentSourceAgeYrsCmd =  new G4UIcmdWithADouble("/generator/radioactiveParentSource/setRadioactiveParentSourceAgeYrs", this);
+    fSetRadioactiveParentSourceAgeYrsCmd->SetGuidance("Input age of the source in yrs");
+    fSetRadioactiveParentSourceAgeYrsCmd->SetParameterName("fRadioactiveParentSourceAgeYrs", true);
+    fSetRadioactiveParentSourceAgeYrsCmd->SetDefaultValue(fRadioactiveParentSourceAgeYrs);
 
 }
 
@@ -306,12 +296,6 @@ PaleoSimMessenger::~PaleoSimMessenger() {
     delete fSetDiskSourceAxisCmd;
     delete fSetDiskSourceDirectionCmd;
     delete fSetOutputFormatCmd;
-    //
-    //Radiogenic Source
-    delete fRadiogenicSourceDirectory;
-    delete fSetRadiogenicSourceAgeYrsCmd;
-    delete fSetRadiogenicSourceFilenameCmd;
-    delete fSetRadiogenicSourceVolumeNameCmd;
     //
     //Radioactive Parent Source
     delete fRadioactiveParentSourceDirectory;
@@ -554,23 +538,7 @@ void PaleoSimMessenger::SetNewValue(G4UIcommand* command, G4String newValue) {
     else if (command == fSetDiskSourceDirectionCmd) {
         fDiskSourceDirection = fSetDiskSourceDirectionCmd->GetNew3VectorValue(newValue);
     }
-    //Radiogenic Source
-    else if (command == fSetRadiogenicSourceFilenameCmd) {
-        fRadiogenicSourceFilename = newValue;
-        if (fRadiogenicSourceFilename.empty()) {
-            G4Exception("SetNewValue", "EmptyRadiogenicSourceFilename", FatalException, 
-                        "/generator/radiogenicSource/setRadiogenicSourceFilename needs an argument");
-        }
-        G4cout << "Radiogenic source filename set in macro to: " << newValue << G4endl;
-    }
-    else if (command == fSetRadiogenicSourceVolumeNameCmd) {
-        fRadiogenicSourceVolumeName = newValue;
-        G4cout << "Radiogenic source volume set in macro to: " << newValue << G4endl;
-    }
-    else if (command == fSetRadiogenicSourceAgeYrsCmd) {
-        fRadiogenicSourceAgeYrs = fSetRadiogenicSourceAgeYrsCmd->GetNewDoubleValue(newValue);
-        G4cout << "Radiogenic source age set in macro to: " << newValue << " years" << G4endl;
-    }
+
     // Radioactive Parent Source
     else if (command == fSetRadioactiveParentSourceVolumeNameCmd) {
         fRadioactiveParentSourceVolumeName = newValue;
@@ -579,6 +547,10 @@ void PaleoSimMessenger::SetNewValue(G4UIcommand* command, G4String newValue) {
     else if (command == fSetRadioactiveParentSourceIsotopeCmd) {
         fRadioactiveParentSourceIsotope = newValue;
         G4cout << "Radioactive Parent isotope set in macro to : " << newValue << G4endl;
+    }
+    else if (command == fSetRadioactiveParentSourceAgeYrsCmd) {
+        fRadioactiveParentSourceAgeYrs = fSetRadioactiveParentSourceAgeYrsCmd->GetNewDoubleValue(newValue);
+        G4cout << "Radioactive Parent source age set in macro to: " << newValue << "yrs" << G4endl;
     }
 }
 

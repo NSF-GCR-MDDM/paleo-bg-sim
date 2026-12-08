@@ -19,6 +19,7 @@ public:
 private:
     PaleoSimVolumeDefinition* fSourceVolumeDefinition = nullptr;
     G4ParticleDefinition* fParentIon = nullptr;
+    G4double sourceAgeYrs = 1000000000.*year;
 };
 
 #endif
