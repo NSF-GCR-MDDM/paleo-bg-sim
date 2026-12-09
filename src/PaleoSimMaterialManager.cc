@@ -108,6 +108,7 @@ void PaleoSimMaterialManager::DefineMaterials() {
     materialMap["steel"] = nist->FindOrBuildMaterial("G4_STAINLESS-STEEL");
     materialMap["lead"]      = nist->FindOrBuildMaterial("G4_Pb");   // ρ ≈ 11.35 g/cm3
     materialMap["germanium"] = nist->FindOrBuildMaterial("G4_Ge");   // ρ ≈ 5.323 g/cm
+    materialMap["cadmium"] = nist->FindOrBuildMaterial("G4_Cd");
 }
 
 

@@ -30,11 +30,23 @@ To-do before v1.0 release
   - Add option for loading CRY file into memory
   - Remove H5 stuff from CMake or figure out how to reimplement with parallel. I think an external converter is better
     The main reason I wanted h5 support was to READ h5 CRY files if we want random sampling, but we scrapped that.
-  - Update documentation  
+  - Update macros using removed /output/setRecoilTreeVolumes (leibstadt_cry, leibstadt_neutrons, sct_thrower, ambe,
+    conus_cry); ambe and conus_cry list multiple volumes
+  - Validate recoilTree/damageTree output; run a case with an interrupted lattice cascade to exercise
+    split/continuation/attachment code
+  - Document damage model approximations: PreE as reaction end energy, crystal surface escape/re-entry,
+    potentialVacancy below 25 eV and binding energy offset, dE/dx extrapolated below 100 eV with 5 eV tracking threshold
+  - Cleanup: unused preStepEnergy/incomingDirection, empty BeginOfRun stub, unreachable isLatticeRecoil check in
+    BuildDamageSegments, indentation
+  - Update documentation (incl. setRecoilTreeVolume, setDamageTreeStatus, recoilTree/damageTree columns)
   - Append units to output branches
-  - Could have a 'cellNum' argument for volumes, and then potentially track multiple cells with recoils, tallies, etc.,
-    or store cellNum -> volumeName map in header tree
+  - Could have a 'cellNum' argument for volumes, and then potentially track multiple cells with recoils (currently
+    restricted to one recoil volume), tallies, etc., or store cellNum -> volumeName map in header tree
   - Check MUTE code
+  - radiogenic decay source
+  - add fission
+  - Make recoilTree vector based
+  - General clean up
   - Tagged release!
 Low-priority projects
   - Energy deposition tree
